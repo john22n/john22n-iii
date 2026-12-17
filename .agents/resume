@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# SQLite runs in-process. Check its native binding without opening the site database.
+node -e 'require("sqlite3")'

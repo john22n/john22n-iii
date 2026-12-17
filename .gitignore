@@ -6,3 +6,5 @@ blog.db-wal
 .env
 .env.*
 !.env.example
+
+.amp/portals/*
