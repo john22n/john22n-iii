@@ -1,17 +1,29 @@
 import { COLONIES, H, RESOURCE_COLOR, TC_HP, W, arrowFade, arrowFlight, buildingScale, defenses, gateOffset, sites, wallWidth } from "./rules.js";
 
+async function artwork(name, width) {
+  const image = new Image();
+  image.src = `/assets/${name}.webp`;
+  await image.decode();
+  if (!width || !window.createImageBitmap) return image;
+  return createImageBitmap(image, {
+    resizeWidth: width,
+    resizeHeight: width * image.height / image.width,
+    resizeQuality: "high",
+  }).catch(() => image);
+}
+
 export function createRenderer(canvas, reducedMotion, onReady) {
   let game, selected, hovered;
   const ctx = canvas.getContext("2d");
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  canvas.width = W * dpr;
-  canvas.height = H * dpr;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  let dpr;
 
-  const [valley, settlements, people, walls] = ["valley", "settlements", "people", "walls"].map((name) => {
-    const image = new Image();
-    image.src = `/assets/${name}.webp`;
-    return image;
+  // Keep whole sprite cells at more than twice their largest drawn size.
+  // The valley also supplies the zoomable 3D terrain, so retain every pixel.
+  let valley, settlements, people, walls;
+  const ready = Promise.all([
+    artwork("valley"), artwork("settlements", 720), artwork("people", 216), artwork("walls", 432),
+  ]).then(images => {
+    [valley, settlements, people, walls] = images;
   });
   const castleSize = 150 * buildingScale;
   const landmarkSize = 62 * buildingScale;
@@ -247,6 +259,16 @@ export function createRenderer(canvas, reducedMotion, onReady) {
   }
 
   function draw(state, selection, hover) {
+    const width = canvas.clientWidth;
+    if (!width) return;
+    // Match the display instead of allocating a desktop-size overlay on a phone.
+    const pixels = Math.min(2 * W, Math.max(W, Math.ceil(width * devicePixelRatio / 12) * 12));
+    if (canvas.width !== pixels) {
+      dpr = pixels / W;
+      canvas.width = pixels;
+      canvas.height = Math.round(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
     game = state;
     selected = selection;
     hovered = hover;
@@ -443,7 +465,7 @@ export function createRenderer(canvas, reducedMotion, onReady) {
   }
 
   return {
-    ready: Promise.all([valley, settlements, people, walls].map(image => image.decode())),
+    ready,
     prepareScene, draw, hit, canvasPoint,
     get is3D() { return !!battlefield; },
     reset: () => battlefield?.reset(),

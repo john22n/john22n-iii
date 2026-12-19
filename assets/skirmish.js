@@ -1,12 +1,10 @@
 import { createMatch } from "./game/engine.js";
 import { createRenderer } from "./game/renderer.js";
 import { winChances } from "./game/forecast.js";
-import { registerTools } from "./game/webmcp.js";
 import { AGES, AGE_COST, COLONIES, PEACE, SOLDIER, VILLAGER, afford, canRecall, clock, costText, defenses, fireBonus, garrison, guards, hostile, repairers } from "./game/rules.js";
 
-(() => {
+export const ready = (async () => {
   const root = document.getElementById("skirmish");
-  if (!root) return;
 
   const canvas = root.querySelector("canvas");
   const $ = (selector) => root.querySelector(selector);
@@ -24,7 +22,9 @@ import { AGES, AGE_COST, COLONIES, PEACE, SOLDIER, VILLAGER, afford, canRecall, 
   let match, game;
   let speed = 1;
   let visible = false;
-  let lastFrame = 0;
+  let frameId;
+  let lastFrame, nextFrame;
+  const mobile = matchMedia("(max-width: 740px), (pointer: coarse)");
   let lastRefresh = 0;
   let selected = null;
   let hovered = null;
@@ -109,6 +109,7 @@ import { AGES, AGE_COST, COLONIES, PEACE, SOLDIER, VILLAGER, afford, canRecall, 
     hovered = null;
     logList.replaceChildren();
     screen("guide");
+    scheduleFrames();
     explore(id);
     refresh();
   });
@@ -206,6 +207,7 @@ import { AGES, AGE_COST, COLONIES, PEACE, SOLDIER, VILLAGER, afford, canRecall, 
     reset(playerId, controller);
     decisions.replaceChildren();
     screen("table");
+    scheduleFrames();
     selected = null;
     hovered = null;
     info.textContent = renderer.is3D ? cameraHint : "Select a town center or building to see what I worked on there.";
@@ -390,12 +392,25 @@ import { AGES, AGE_COST, COLONIES, PEACE, SOLDIER, VILLAGER, afford, canRecall, 
 
   new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting;
+    scheduleFrames();
   }).observe(root);
+  document.addEventListener("visibilitychange", scheduleFrames);
+
+  function scheduleFrames() {
+    cancelAnimationFrame(frameId);
+    if (!visible || document.hidden || !running()) return;
+    // Never charge the simulation for time spent offscreen.
+    lastFrame = nextFrame = performance.now();
+    frameId = requestAnimationFrame(frame);
+  }
 
   function frame(now) {
-    const elapsed = Math.min(0.25, (now - lastFrame) / 1000);
-    lastFrame = now;
-    if (visible && !document.hidden && running()) {
+    if (now + 1 >= nextFrame) {
+      const interval = 1000 / (mobile.matches ? 30 : 60);
+      // Anchor to the target cadence, but skip missed frames on slow devices.
+      nextFrame = Math.max(nextFrame + interval, now);
+      const elapsed = Math.max(0, Math.min(0.25, (now - lastFrame) / 1000));
+      lastFrame = now;
       // Keep movement steps short even when a frame takes longer to render.
       const steps = Math.ceil(elapsed / 0.05);
       for (let i = 0; i < speed * steps && !game.over; i++) match.update(elapsed / steps);
@@ -406,25 +421,20 @@ import { AGES, AGE_COST, COLONIES, PEACE, SOLDIER, VILLAGER, afford, canRecall, 
         refresh();
       }
     }
-    requestAnimationFrame(frame);
+    if (running()) frameId = requestAnimationFrame(frame);
   }
 
   reset();
   refresh();
   let mapReady = false;
-  renderer.ready.then(() => {
-    mapReady = true;
-    $("[data-play]").disabled = false;
-    explore(selected?.id ?? COLONIES[0].id);
-    new ResizeObserver(() => draw()).observe(canvas);
-    requestAnimationFrame(frame);
-  }).catch(() => {
-    info.textContent = "The map could not load. Refresh the page to try again.";
-    buttons.speed.disabled = true;
-  });
+  await renderer.ready;
+  mapReady = true;
+  $("[data-play]").disabled = false;
+  explore(selected?.id ?? COLONIES[0].id);
+  new ResizeObserver(() => draw()).observe(canvas);
 
-  registerTools({
+  return {
     command,
     matchState: includeSites => ({ ...match.matchState(includeSites), paused: !visible || document.hidden, speed }),
-  });
+  };
 })();

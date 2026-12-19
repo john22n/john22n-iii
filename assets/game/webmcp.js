@@ -1,15 +1,13 @@
 import { COLONIES, W, H } from "./rules.js";
 
-export function registerTools({ command, matchState }) {
-  const context = document.modelContext ?? navigator.modelContext;
-  if (!context?.registerTool) return;
-
+export function registerTools(context, load) {
   const colonyId = { type: "string", enum: COLONIES.map((c) => c.id) };
   context.registerTool({
     name: "skirmish_arena",
     description: "Start a spectator match with all three colonies awaiting agent orders. Use skirmish_command to play each colony.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     execute: async () => {
+      const { command, matchState } = await load();
       const error = command({ action: "arena" });
       return { ok: !error, error, ...matchState() };
     },
@@ -19,7 +17,7 @@ export function registerTools({ command, matchState }) {
     description: "Read the current tab’s Age of Experience match, controllers, resources, training queues and events. The game pauses when offscreen or in a hidden tab.",
     inputSchema: { type: "object", properties: { includeSites: { type: "boolean", description: "Include remaining resource site IDs, coordinates and amounts for gather orders." } }, additionalProperties: false },
     annotations: { readOnlyHint: true },
-    execute: async ({ includeSites } = {}) => matchState(includeSites),
+    execute: async ({ includeSites } = {}) => (await load()).matchState(includeSites),
   });
   context.registerTool({
     name: "skirmish_command",
@@ -41,6 +39,7 @@ export function registerTools({ command, matchState }) {
       },
     },
     execute: async ({ choice, ...order }) => {
+      const { command, matchState } = await load();
       const source = choice === "model" ? "Model" : choice === "forced" ? "Only option" : "WebMCP";
       const error = command(order, source);
       return { ok: !error, error, ...matchState() };
