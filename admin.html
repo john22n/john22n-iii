@@ -5,33 +5,41 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content="Private publishing workspace for John Noriega's engineering field notes." />
     <meta name="robots" content="noindex, nofollow, noarchive" />
-    <meta name="theme-color" content="#171714" />
+    <meta name="theme-color" content="#f1f3ec" />
     <title>Field Notes Control Room — John Noriega</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Syne:wght@400;500;600;700;800&display=swap"
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap"
       rel="stylesheet"
     />
+    <link rel="stylesheet" href="/assets/site.css" />
     <link rel="stylesheet" href="/assets/admin.css" />
   </head>
   <body>
-    <header class="admin-header">
-      <a class="brand" href="/" title="Return to portfolio">JN<span>/</span></a>
-      <div class="environment">
-        <span class="environment-dot" aria-hidden="true"></span>
-        Private workspace
-      </div>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="hud">
+      <a class="logo" href="/" aria-label="John Noriega, home">jn</a>
+      <nav aria-label="Admin sections">
+        <a href="#audience">Audience</a>
+        <a href="#resume">Résumé</a>
+        <a href="#compose">Compose</a>
+        <a href="#published">Published</a>
+      </nav>
+      <a class="button-link" href="/">View portfolio ↗</a>
     </header>
 
-    <main>
+    <main id="main">
       <section class="intro">
-        <p class="eyebrow">Publishing console / authenticated</p>
-        <h1>Field notes<br /><span>control room.</span></h1>
-        <p class="lede">Manage your résumé and field notes from one private workspace. Changes appear on the public portfolio immediately.</p>
+        <div>
+          <span class="eyebrow">John Noriega &nbsp; / &nbsp; Private workspace</span>
+          <h1>Publishing <i>desk.</i></h1>
+          <p>Updates to your résumé and field notes go live immediately.</p>
+        </div>
+        <img src="/assets/hero-realm.jpg" alt="" />
       </section>
 
-      <section class="workspace metrics-workspace" aria-labelledby="metrics-heading">
+      <section id="audience" aria-labelledby="metrics-heading">
         <div class="section-label">
           <span>01</span>
           <h2 id="metrics-heading">Audience</h2>
@@ -39,9 +47,15 @@
         <div id="visitor-metrics" class="metric-grid" aria-live="polite">
           <p class="empty-state">Loading visitor metrics…</p>
         </div>
+        <div id="game-analytics" hidden>
+          <h3>Age of Experience</h3>
+          <p>Each browser counts as one player. Replays count as new matches. AI battles are excluded.</p>
+          <div id="game-metrics" class="metric-grid"></div>
+          <p>Playtime averages active time across all starts. Wins, losses and stalemates count as completed matches.</p>
+        </div>
       </section>
 
-      <section class="workspace resume-workspace" aria-labelledby="resume-heading">
+      <section id="resume" aria-labelledby="resume-heading">
         <div class="section-label">
           <span>02</span>
           <h2 id="resume-heading">Résumé</h2>
@@ -49,25 +63,25 @@
 
         <form id="resume-form" class="resume-form">
           <div class="resume-details">
-            <p class="resume-kicker">Public document</p>
-            <h3>Keep your latest work within reach.</h3>
-            <p id="resume-meta" class="resume-meta">Loading current résumé…</p>
             <a href="/assets/john-noriega-resume.pdf" target="_blank">View current PDF ↗</a>
+            <p id="resume-meta" class="resume-meta">Loading current résumé…</p>
           </div>
           <label class="file-drop" for="resume-file">
-            <span class="file-drop-action">Choose PDF</span>
-            <strong id="resume-file-name">Drop in a new version</strong>
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+              <path d="M12 16V3m-5 5 5-5 5 5M4 14v6h16v-6" />
+            </svg>
+            <strong id="resume-file-name">Choose a PDF or drop it here</strong>
             <span>PDF only · 10 MB maximum</span>
             <input id="resume-file" name="resume" type="file" accept="application/pdf,.pdf" required />
           </label>
-          <div class="form-footer resume-footer">
+          <div class="form-footer">
             <p id="resume-status" class="status" role="status" aria-live="polite">Ready for a new version.</p>
-            <button type="submit">Upload résumé <span aria-hidden="true">↗</span></button>
+            <button class="button-link" type="submit">Upload résumé <span aria-hidden="true">↗</span></button>
           </div>
         </form>
       </section>
 
-      <section class="workspace" aria-labelledby="compose-heading">
+      <section id="compose" aria-labelledby="compose-heading">
         <div class="section-label">
           <span>03</span>
           <h2 id="compose-heading">Compose</h2>
@@ -88,12 +102,12 @@
           </label>
           <div class="form-footer">
             <p id="form-status" class="status" role="status" aria-live="polite">Ready to publish.</p>
-            <button type="submit">Publish note <span aria-hidden="true">↗</span></button>
+            <button class="button-link" type="submit">Publish note <span aria-hidden="true">↗</span></button>
           </div>
         </form>
       </section>
 
-      <section class="workspace notes-workspace" aria-labelledby="notes-heading">
+      <section id="published" aria-labelledby="notes-heading">
         <div class="section-label">
           <span>04</span>
           <h2 id="notes-heading">Published</h2>

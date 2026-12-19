@@ -20,6 +20,7 @@ export const ready = (async () => {
   );
 
   let match, game;
+  let tracking;
   let speed = 1;
   let visible = false;
   let frameId;
@@ -30,6 +31,8 @@ export const ready = (async () => {
   let hovered = null;
   const colony = (id) => game.colonies.find((c) => c.id === id);
   function reset(player, controller) {
+    checkpoint();
+    tracking = null;
     match = createMatch({ player, controller, reducedMotion, onDecision: decision, onLog: renderLog });
     game = match.game;
   }
@@ -172,7 +175,7 @@ export const ready = (async () => {
     showOverlay(
       "Choose your banner",
       "Every tree, farm and mine is shared. Protect your villagers as they travel farther for supplies. Keep the last town center standing.",
-      COLONIES.map((c) => ({ label: c.name, detail: `${c.years}\n${c.unit.plural} · ${c.unit.trait}`, color: c.color, onClick: () => start(c.id) })),
+      COLONIES.map((c) => ({ label: c.name, detail: `${c.years}\n${c.unit.plural} · ${c.unit.trait}`, color: c.color, onClick: () => play(c.id) })),
     );
     overlay.querySelectorAll(".colony-choice").forEach((button, i) => {
       button.dataset.banner = COLONIES[i].banner;
@@ -190,14 +193,39 @@ export const ready = (async () => {
 
   function finish() {
     const current = game.player;
+    if (tracking) {
+      checkpoint(!game.recap ? "stalemate" : colony(current).alive ? "win" : "loss");
+      tracking = null;
+    }
     const pick = [{ label: "Choose a colony", onClick: showPicker }];
     if (!game.recap) return showOverlay("Stalemate", "The last soldiers have fallen and no colony can afford reinforcements.", pick);
     if (!current) return showOverlay(game.recap.title, "", pick);
     const won = colony(current).alive;
     showOverlay(`${won ? "Victory" : "Defeat"} · ${game.recap.title}`, "", [
-      { label: "Play again", detail: colony(current).name, onClick: () => start(current) },
+      { label: "Play again", detail: colony(current).name, onClick: () => play(current) },
       { label: "Choose another colony", onClick: showPicker },
     ]);
+  }
+
+  // Only the player controls count, not spectator or WebMCP starts.
+  function play(id) {
+    start(id);
+    const started = fetch("/api/events/game-start", { method: "POST", keepalive: true })
+      .then(response => response.ok ? response.json() : null).catch(() => null);
+    tracking = { started, activeMs: 0, savedMs: 0 };
+  }
+
+  function checkpoint(outcome) {
+    if (!tracking || (!outcome && tracking.activeMs === tracking.savedMs)) return;
+    tracking.savedMs = tracking.activeMs;
+    const activeMs = Math.round(tracking.activeMs);
+    tracking.started.then(result => {
+      if (!result) return;
+      return fetch("/api/events/game-progress", {
+        method: "POST", keepalive: true, headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ matchId: result.matchId, activeMs, outcome }),
+      });
+    }).catch(() => {});
   }
 
   const cameraHint = "Select a building and press + to zoom in, or tap the minimap to move.";
@@ -395,10 +423,11 @@ export const ready = (async () => {
     scheduleFrames();
   }).observe(root);
   document.addEventListener("visibilitychange", scheduleFrames);
+  window.addEventListener("pagehide", () => checkpoint());
 
   function scheduleFrames() {
     cancelAnimationFrame(frameId);
-    if (!visible || document.hidden || !running()) return;
+    if (!visible || document.hidden || !running()) return checkpoint();
     // Never charge the simulation for time spent offscreen.
     lastFrame = nextFrame = performance.now();
     frameId = requestAnimationFrame(frame);
@@ -409,7 +438,12 @@ export const ready = (async () => {
       const interval = 1000 / (mobile.matches ? 30 : 60);
       // Anchor to the target cadence, but skip missed frames on slow devices.
       nextFrame = Math.max(nextFrame + interval, now);
-      const elapsed = Math.max(0, Math.min(0.25, (now - lastFrame) / 1000));
+      const frameMs = Math.max(0, now - lastFrame);
+      if (tracking) {
+        tracking.activeMs += frameMs;
+        if (tracking.activeMs - tracking.savedMs >= 30000) checkpoint();
+      }
+      const elapsed = Math.min(0.25, frameMs / 1000);
       lastFrame = now;
       // Keep movement steps short even when a frame takes longer to render.
       const steps = Math.ceil(elapsed / 0.05);

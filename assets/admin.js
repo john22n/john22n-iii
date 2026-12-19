@@ -5,6 +5,7 @@ const visitorMetrics = document.getElementById("visitor-metrics");
 const resumeForm = document.getElementById("resume-form");
 const resumeFile = document.getElementById("resume-file");
 const resumeFileName = document.getElementById("resume-file-name");
+const resumePrompt = resumeFileName.textContent;
 const resumeMeta = document.getElementById("resume-meta");
 const resumeStatus = document.getElementById("resume-status");
 
@@ -107,30 +108,44 @@ async function loadPosts() {
   }
 }
 
+function renderMetrics(container, cards) {
+  container.replaceChildren(...cards.map(([label, value]) => {
+    const card = document.createElement("div");
+    card.className = "metric-card";
+    const count = document.createElement("strong");
+    count.textContent = value.toLocaleString("en-US");
+    const description = document.createElement("span");
+    description.textContent = label;
+    card.append(count, description);
+    return card;
+  }));
+}
+
 async function loadVisitorMetrics() {
   try {
     const response = await fetch("/api/metrics/visitors", { credentials: "same-origin" });
     if (!response.ok) throw new Error("Could not load visitor metrics.");
     const metrics = await response.json();
-    const cards = [
+    renderMetrics(visitorMetrics, [
       ["Today", metrics.unique_today],
       ["Last 7 days", metrics.unique_last_7_days],
       ["All-time unique", metrics.unique_visitors],
       ["Total visits", metrics.total_visits],
       ["Unique résumé clicks", metrics.unique_resume_clickers],
       ["Total résumé clicks", metrics.total_resume_clicks],
-    ];
-
-    visitorMetrics.replaceChildren(...cards.map(([label, value]) => {
-      const card = document.createElement("div");
-      card.className = "metric-card";
-      const count = document.createElement("strong");
-      count.textContent = Number(value).toLocaleString("en-US");
-      const description = document.createElement("span");
-      description.textContent = label;
-      card.append(count, description);
-      return card;
-    }));
+    ]);
+    const seconds = Math.round(metrics.average_play_seconds);
+    renderMetrics(document.getElementById("game-metrics"), [
+      ["Players today (UTC)", metrics.players_today],
+      ["Players in last 7 days", metrics.players_last_7_days],
+      ["All-time unique players", metrics.unique_players],
+      ["Matches started", metrics.matches_started],
+      ["Average playtime (m:ss)", metrics.matches_started ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}` : "—"],
+      ["Wins", metrics.wins],
+      ["Losses", metrics.losses],
+      ["Match completion", metrics.matches_started ? `${Number(metrics.completion_percent.toFixed(1))}%` : "—"],
+    ]);
+    document.getElementById("game-analytics").hidden = false;
   } catch (error) {
     visitorMetrics.replaceChildren();
     const message = document.createElement("p");
@@ -174,7 +189,7 @@ postForm.addEventListener("submit", async (event) => {
 
 resumeFile.addEventListener("change", () => {
   const file = resumeFile.files[0];
-  resumeFileName.textContent = file ? file.name : "Drop in a new version";
+  resumeFileName.textContent = file ? file.name : resumePrompt;
 });
 
 resumeForm.addEventListener("submit", async (event) => {
@@ -198,7 +213,7 @@ resumeForm.addEventListener("submit", async (event) => {
 
     renderResumeDetails(result);
     resumeForm.reset();
-    resumeFileName.textContent = "Drop in a new version";
+    resumeFileName.textContent = resumePrompt;
     resumeStatus.textContent = "Résumé updated. The public link now serves this version.";
   } catch (error) {
     resumeStatus.textContent = error.message || "Could not upload the résumé.";

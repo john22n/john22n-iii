@@ -282,6 +282,17 @@ const databaseReady = new Promise((resolve, reject) => {
     `, (createError) => {
       if (createError) reject(createError);
     });
+    db.run(`
+      CREATE TABLE IF NOT EXISTS game_matches (
+        match_id TEXT PRIMARY KEY,
+        player_id TEXT NOT NULL,
+        started_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        active_ms INTEGER NOT NULL DEFAULT 0,
+        outcome TEXT
+      )
+    `, (createError) => {
+      if (createError) reject(createError);
+    });
     db.get('SELECT COUNT(*) AS count FROM posts', (error, row) => {
       if (error) {
         reject(error);
@@ -325,6 +336,42 @@ app.post('/api/events/resume-click', function(req, res) {
       click_count = click_count + 1
   `, [hashVisitorIp(req.ip)], (error) => {
     if (error) return res.status(500).json({ error: 'Could not record resume click.' });
+    res.status(204).end();
+  });
+});
+
+app.post('/api/events/game-start', function(req, res) {
+  const cookie = req.get('cookie')?.match(/(?:^|;\s*)game_player=([a-f0-9]{32})(?:;|$)/);
+  const playerId = cookie?.[1] ?? crypto.randomBytes(16).toString('hex');
+  const matchId = crypto.randomBytes(16).toString('hex');
+  db.run(`
+    INSERT INTO game_matches (match_id, player_id) VALUES (?, ?)
+  `, [matchId, playerId], (error) => {
+    if (error) return res.status(500).json({ error: 'Could not record game start.' });
+    res.cookie('game_player', playerId, {
+      httpOnly: true,
+      sameSite: 'strict',
+      secure: isProduction,
+      maxAge: 365 * 24 * 60 * 60 * 1000,
+      path: '/api/events/game-start',
+    });
+    res.json({ matchId });
+  });
+});
+
+app.post('/api/events/game-progress', function(req, res) {
+  const { matchId, activeMs, outcome = null } = req.body ?? {};
+  if (typeof matchId !== 'string' || !/^[a-f0-9]{32}$/.test(matchId) ||
+      !Number.isSafeInteger(activeMs) || activeMs < 0 || activeMs > 86400000 ||
+      ![null, 'win', 'loss', 'stalemate'].includes(outcome)) {
+    return res.status(400).json({ error: 'Invalid match progress.' });
+  }
+  // Late checkpoints must never shorten a match or overwrite its final result.
+  db.run(`
+    UPDATE game_matches SET active_ms = MAX(active_ms, ?), outcome = ?
+    WHERE match_id = ? AND outcome IS NULL
+  `, [activeMs, outcome, matchId], (error) => {
+    if (error) return res.status(500).json({ error: 'Could not record game progress.' });
     res.status(204).end();
   });
 });
@@ -405,7 +452,16 @@ app.get('/api/metrics/visitors', requireAdmin, function(req, res) {
       (SELECT COUNT(*) FROM site_visitors WHERE DATE(last_seen) = DATE('now')) AS unique_today,
       (SELECT COUNT(*) FROM site_visitors WHERE last_seen >= DATETIME('now', '-7 days')) AS unique_last_7_days,
       (SELECT COUNT(*) FROM resume_clicks) AS unique_resume_clickers,
-      (SELECT COALESCE(SUM(click_count), 0) FROM resume_clicks) AS total_resume_clicks
+      (SELECT COALESCE(SUM(click_count), 0) FROM resume_clicks) AS total_resume_clicks,
+      COUNT(DISTINCT player_id) FILTER (WHERE started_at >= DATE('now')) AS players_today,
+      COUNT(DISTINCT player_id) FILTER (WHERE started_at >= DATETIME('now', '-7 days')) AS players_last_7_days,
+      COUNT(DISTINCT player_id) AS unique_players,
+      COUNT(*) AS matches_started,
+      AVG(active_ms) / 1000 AS average_play_seconds,
+      COUNT(*) FILTER (WHERE outcome = 'win') AS wins,
+      COUNT(*) FILTER (WHERE outcome = 'loss') AS losses,
+      100.0 * COUNT(outcome) / COUNT(*) AS completion_percent
+    FROM game_matches
   `, (error, metrics) => {
     if (error) return res.status(500).json({ error: 'Could not load visitor metrics.' });
     res.json(metrics);
