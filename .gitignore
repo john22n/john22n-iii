@@ -1,4 +1,5 @@
 node_modules
+*.gguf
 blog.db
 blog.db-shm
 blog.db-wal

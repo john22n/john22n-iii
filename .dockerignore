@@ -1,4 +1,7 @@
 node_modules
+arena
+.amp
+*.gguf
 .git
 .env
 .env.*

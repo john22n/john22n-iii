@@ -14,185 +14,194 @@
     />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://john22n-iii.com/" />
-    <meta property="og:image" content="https://john22n-iii.com/assets/hero-sphere.jpg" />
-    <meta property="og:image:alt" content="Abstract sculptural sphere from John Noriega’s portfolio" />
+    <meta property="og:image" content="https://john22n-iii.com/assets/hero-realm.jpg" />
+    <meta property="og:image:alt" content="Painted medieval kingdom with a castle, town center, farms, and villagers at sunset" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="canonical" href="https://john22n-iii.com/" />
-    <meta name="theme-color" content="#171714" />
+    <meta name="theme-color" content="#f1f3ec" />
     <title>John Noriega — Software Engineer | Fintech &amp; Real-Time Systems</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Syne:wght@400;500;600;700;800&display=swap"
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="/assets/site.css" />
   </head>
-  <body>
+  <body id="top">
     <a class="skip-link" href="#main">Skip to content</a>
 
-    <header>
-      <a class="logo" href="#top" aria-label="John Noriega, home">JN<span>/</span></a>
+    <header class="hud">
+      <a class="logo" href="#top" aria-label="John Noriega, home">jn</a>
       <nav aria-label="Main navigation">
-        <a href="#work">Work</a>
-        <a href="#about">About</a>
-        <a href="#blog">Writing</a>
-        <a href="/assets/john-noriega-resume.pdf" target="_blank">Résumé</a>
-        <a href="#contact">Connect</a>
+        <a href="#top" aria-current="page">Portfolio</a>
+        <a href="/projects">Case studies</a>
+        <a href="#blog">Field notes</a>
+        <a href="#skirmish">Skirmish</a>
       </nav>
+      <a class="button-link secondary" href="/assets/john-noriega-resume.pdf" target="_blank">Résumé ↗</a>
+      <a class="button-link" href="#contact">Contact →</a>
     </header>
 
+    <p class="age-toast" id="age-toast" aria-hidden="true"></p>
+
     <main id="main">
-      <section class="hero" id="top">
-        <div class="hero-copy">
-          <div>
-            <p class="eyebrow">John Noriega / Software engineer</p>
-            <h1>Systems that <span>move.</span></h1>
-          </div>
-          <div class="hero-bottom">
-            <div>
-              <p class="intro">
-                I bring 8+ years of experience to fintech platforms, payment workflows, real-time applications, and AI-enabled business systems—from durable services to the interfaces people trust.
-              </p>
-              <div class="hero-actions">
-                <a class="button-link" href="#work">View selected work ↓</a>
-                <a class="button-link secondary" href="/assets/john-noriega-resume.pdf" target="_blank">Download résumé ↗</a>
+      <div class="edition">
+        <div class="profile">
+          <section id="about">
+            <div class="label">Profile <span>Denver, CO</span></div>
+            <div class="cover">
+              <img src="/assets/contact-greek.jpg" alt="" width="1254" height="1254" />
+              <div class="caption"><h1>John Noriega</h1>Software engineer</div>
+            </div>
+            <p>I’ve spent 8+ years building software for banking, payments, and sales teams, from real-time transaction screens to AI call routing.</p>
+            <div class="social"><a href="https://github.com/john22n">GitHub ↗</a><a href="https://www.linkedin.com/in/juan-noriega/">LinkedIn ↗</a></div>
+          </section>
+          <section id="tech">
+            <h2 class="label">Tech tree</h2>
+            <dl>
+              <dt>Interfaces</dt><dd>TypeScript, React, Next.js</dd>
+              <dt>Services</dt><dd>Node.js, Python, GraphQL</dd>
+              <dt>Data</dt><dd>PostgreSQL, Drizzle, SQLite</dd>
+              <dt>Real-time &amp; AI</dt><dd>WebSockets, Twilio, OpenAI</dd>
+            </dl>
+          </section>
+        </div>
+        <div class="lead">
+          <div class="label">Featured <a href="#skirmish">Play skirmish ↓</a></div>
+          <a class="cover" href="#skirmish">
+            <img src="/assets/hero-realm.jpg" alt="A hilltop castle and its village at sunset" width="1122" height="1402" fetchpriority="high" />
+            <div class="caption">
+              <span class="eyebrow">Interactive · Real-time strategy</span>
+              <h2>Age of Experience <span aria-hidden="true">↘</span></h2>
+              <p>Three companies I’ve worked for, one map. Pick a colony and build your town.</p>
+            </div>
+          </a>
+          <section id="work" data-age="Feudal Age">
+            <h2 class="label">Experience <a href="/projects">Case studies ↗</a></h2>
+            <article class="project">
+              <span class="date">2025–Present</span>
+              <div><h3>Billboard Source</h3>
+                <p>I built an AI sales platform that routes calls and creates CRM leads. It supported $2M+ in sales from launch in January through November 13, 2026.</p>
+                <a href="/projects#billboard-source-ai">Read case study ↗</a>
               </div>
-            </div>
-            <div class="status">
-              <span class="status-dot" aria-hidden="true"></span>
-              <span>Denver, CO</span>
-            </div>
-          </div>
+            </article>
+            <article class="project">
+              <span class="date">2025–2026</span>
+              <div><h3>Koxa Corp</h3>
+                <p>I built TypeScript services and PostgreSQL-backed APIs for real-time payments, with schema validation, structured logs, and automated tests.</p>
+              </div>
+            </article>
+            <article class="project">
+              <span class="date">Nov 2019–Nov 2025</span>
+              <div><h3>JPMorgan Chase</h3>
+                <p>I built real-time transaction tools, portfolio rebalancing workflows, and FactSet data checks for payments and wealth management teams.</p>
+              </div>
+            </article>
+          </section>
         </div>
-        <div class="hero-art" aria-hidden="true">
-          <img
-            src="/assets/hero-sphere.jpg"
-            alt=""
-            width="1122"
-            height="1402"
-            fetchpriority="high"
-          />
-          <span class="art-coordinate">39.7392° N / 104.9903° W</span>
-          <span class="vertical-type">Payments / platforms / product</span>
-        </div>
-      </section>
-
-      <section class="credibility" aria-label="Career highlights">
-        <div class="proof-point">
-          <strong class="proof-value">8+</strong>
-          <span class="proof-label">Years building production software</span>
-        </div>
-        <div class="proof-point">
-          <strong class="proof-value">$2M+</strong>
-          <span class="proof-label">Sales supported since launch · Jan–Nov 2026</span>
-        </div>
-        <div class="proof-point">
-          <strong class="proof-value">Fintech</strong>
-          <span class="proof-label">Banking, payments &amp; wealth management</span>
-        </div>
-        <div class="proof-point">
-          <strong class="proof-value">Full stack</strong>
-          <span class="proof-label">Product interfaces through platform services</span>
-        </div>
-      </section>
-
-      <div class="marquee" aria-hidden="true">
-        <div class="marquee-track">
-          <span>TypeScript <b>✦</b> React <b>✦</b> Node.js <b>✦</b> Python <b>✦</b> PostgreSQL <b>✦</b> GraphQL <b>✦</b> WebSockets <b>✦</b></span>
-          <span>TypeScript <b>✦</b> React <b>✦</b> Node.js <b>✦</b> Python <b>✦</b> PostgreSQL <b>✦</b> GraphQL <b>✦</b> WebSockets <b>✦</b></span>
-        </div>
+        <section id="blog">
+          <h2 class="label">Field notes</h2>
+          <div id="blog-posts" aria-live="polite"><p>Loading field notes…</p></div>
+        </section>
       </div>
 
-      <section id="about">
-        <div class="section-heading reveal">
-          <span class="section-number">01 / About</span>
-          <h2>Engineering across boundaries.</h2>
-        </div>
-        <div class="about-grid reveal">
-          <p class="about-lead">I build software where product experience and system behavior have to work as one.</p>
-          <p class="about-body">
-            My experience spans enterprise transaction systems, PostgreSQL-backed banking services, real-time interfaces, and an AI sales platform integrated with telephony and CRM systems. I focus on making complex workflows reliable and understandable through sound APIs, useful validation, observable services, automated tests, and careful interface design.
-          </p>
-          <ul class="principles" aria-label="Working principles">
-            <li>Own the full outcome</li>
-            <li>Make tradeoffs explicit</li>
-            <li>Design for failure</li>
-            <li>Leave systems clearer</li>
-          </ul>
+      <section id="skirmish" aria-label="Age of Experience" data-age="Castle Age" data-screen="guide" tabindex="-1">
+        <div class="game-board">
+          <div class="field-guide">
+            <span class="eyebrow">Field guide &nbsp; / &nbsp; 01–03</span>
+            <h2>Three chapters. <i>One valley.</i></h2>
+            <p>I loved playing <em>Age of Empires</em> as a kid. I built Age of Experience to show my creative side and put my AI skills to work. Each town represents a place I’ve worked, and I gave AI agents the tools to play against each other.</p>
+            <div data-chapters></div>
+            <button type="button" data-play disabled>Play skirmish &nbsp; →</button>
+          </div>
+          <div class="game-title">
+            <h2>Age of Experience</h2>
+            <span data-stat="clock"></span>
+            <button type="button" data-action="speed">Speed 1×</button>
+            <button type="button" data-exit>Field guide</button>
+          </div>
+          <div class="battlefield">
+            <div class="stock" role="group" aria-label="Starting supplies">
+              <span class="food">Food <b data-stat="food"></b></span>
+              <span class="wood">Wood <b data-stat="wood"></b></span>
+              <span class="gold">Gold <b data-stat="gold"></b></span>
+              <strong data-stat="age"></strong>
+              <span class="villagers">Villagers <b data-stat="villagers"></b></span>
+              <span class="soldiers">Soldiers <b data-stat="soldiers"></b></span>
+              <span class="health">Town HP <b data-stat="hp"></b></span>
+            </div>
+            <div class="valley">
+              <canvas aria-label="JPMorgan Chase in the northwest, Koxa Corp in the northeast, Billboard Source in the south. Select buildings to read about my work."></canvas>
+              <div class="camera" role="group" aria-label="Battlefield camera" hidden>
+                <button type="button" data-view="out" aria-label="Zoom out">−</button>
+                <button type="button" data-view="in" aria-label="Zoom in">+</button>
+                <button type="button" data-view="reset">Reset</button>
+              </div>
+            </div>
+          </div>
+          <div class="game-panel">
+            <div class="banner-title">
+              <span class="eyebrow">John Noriega &nbsp; / &nbsp; Interactive portfolio</span>
+              <h2>Age of Experience</h2>
+            </div>
+            <div data-overlay></div>
+            <button type="button" data-watch>▶ &nbsp; Watch AI battle</button>
+            <button type="button" data-back>← Back to field guide</button>
+            <div data-alliance role="status" hidden></div>
+            <div class="orders" hidden>
+              <h3 data-stat="leader"></h3>
+              <small data-stat="gate"></small>
+              <span data-stat="objective"></span>
+              <button type="button" data-action="villager">Villager · 50 food</button>
+              <button type="button" data-action="age"></button>
+              <button type="button" data-action="soldier"></button>
+              <button type="button" data-action="horn">End peace early</button>
+              <button type="button" data-action="recall" title="Wounded soldiers retreat inside the town center to heal">Recall &amp; heal</button>
+              <small data-stat="queue"></small>
+              <div data-attack aria-label="Diplomacy and attacks" role="group"></div>
+            </div>
+          </div>
+          <aside class="decisions" aria-labelledby="decisions-title">
+            <h3 id="decisions-title">AI decisions <span data-feed-status></span></h3>
+            <ul data-decisions tabindex="0" aria-label="Strategic decisions, newest first"></ul>
+            <p>Waiting for the first major decision…</p>
+          </aside>
+          <p data-info aria-live="polite">Loading the valley…</p>
+          <ol data-log aria-label="Match history"></ol>
+          <section class="agent-guide" aria-labelledby="agent-heading">
+            <span class="eyebrow">Under the hood &nbsp; / &nbsp; WebMCP</span>
+            <h3 id="agent-heading">How AI agents play Age of Experience</h3>
+            <p>I exposed three browser tools through WebMCP so agents can read the game and issue orders without interpreting screenshots or clicking buttons.</p>
+            <div class="agent-steps">
+              <div>
+                <h4>01 &nbsp; Start a match</h4>
+                <p><code>skirmish_arena</code> opens a match for three commanders. I drew on Tokugawa Ieyasu’s patience for JPMorgan’s buildup, Henry V’s sieges for Koxa’s assaults, and George Washington’s surprise attacks for Billboard Source’s raids.</p>
+              </div>
+              <div>
+                <h4>02 &nbsp; Choose a move</h4>
+                <p><code>skirmish_state</code> reports supplies, armies and each commander’s preferred target. One local Qwen model takes turns choosing from affordable orders. If only one order is available, the runner sends it directly.</p>
+              </div>
+              <div>
+                <h4>03 &nbsp; Send the order</h4>
+                <p><code>skirmish_command</code> sends one order to the game, which checks it and returns the updated state. After each round, the runner waits 1.5 seconds, then reads the battlefield again.</p>
+              </div>
+            </div>
+            <div class="agent-example">
+              <span>Example &nbsp; / &nbsp; JPMorgan attacks Koxa</span>
+              <code>{"colony":"jpm", "action":"attack", "target":"koxa"}</code>
+            </div>
+            <p><strong>Watch AI battle</strong> uses the game’s built-in rules. I run the WebMCP version separately with Qwen2.5-0.5B on a local CPU, without a paid API.</p>
+          </section>
         </div>
       </section>
 
-      <section id="work">
-        <div class="section-heading reveal">
-          <span class="section-number">02 / Selected work</span>
-          <h2>Complex systems. Concrete outcomes.</h2>
+      <section class="contact" id="contact" data-age="Imperial Age">
+        <div>
+          <h2>Get in touch</h2>
+          <p>I’m interested in senior software engineering roles where I can own product features across the stack and help teams ship reliable software.</p>
         </div>
-        <div class="project-list reveal">
-          <article class="project">
-            <div>
-              <span class="project-index">001 / Consulting → full-time</span>
-              <h3>AI sales intake &amp; routing</h3>
-              <span class="project-company">Billboard Source</span>
-            </div>
-            <div class="project-story">
-              <p>Designed and launched an AI-powered sales intake and call-routing platform that connected customer conversations, phone workflows, and CRM data into one operating system for the business.</p>
-            </div>
-            <div class="project-proof">
-              <p class="project-outcome">$2M+ in sales supported since the late-January 2026 launch, through November 13, 2026.</p>
-              <span class="project-meta">OpenAI / Twilio / Nutshell CRM / Next.js / TypeScript / PostgreSQL / Drizzle / Vercel</span>
-              <a href="/projects#billboard-source-ai">Read the sales platform case study ↗</a>
-            </div>
-          </article>
-          <article class="project">
-            <div>
-              <span class="project-index">002 / Nov 2019–Nov 2025</span>
-              <h3>Enterprise payments &amp; wealth</h3>
-              <span class="project-company">JPMorgan Chase · Software engineer</span>
-            </div>
-            <div class="project-story">
-              <p>Built and modernized enterprise payment and wealth-management applications spanning real-time transaction management, portfolio rebalancing, FactSet data validation, advanced search, and automated delivery pipelines.</p>
-            </div>
-            <div class="project-proof">
-              <p class="project-outcome">Six years delivering high-stakes financial workflows.</p>
-              <span class="project-meta">React / TypeScript / GraphQL / WebSockets / ag-Grid / Microfrontends / CI/CD</span>
-            </div>
-          </article>
-          <article class="project">
-            <div>
-              <span class="project-index">003 / 2025–2026</span>
-              <h3>Real-time banking services</h3>
-              <span class="project-company">Koxa Corp · Software engineer</span>
-            </div>
-            <div class="project-story">
-              <p>Built and maintained TypeScript and Node.js platform services and PostgreSQL-backed REST APIs for real-time payments, with an emphasis on predictable integrations and production reliability.</p>
-            </div>
-            <div class="project-proof">
-              <p class="project-outcome">Improved reliability at every service boundary.</p>
-              <span class="project-meta">Schema validation / Standardized errors / Structured logging / Automated tests / Service integrations</span>
-            </div>
-          </article>
-        </div>
-        <p class="work-links"><a href="/projects">Explore case studies: sales platform, Python voice agent, and this portfolio ↗</a></p>
-      </section>
-
-      <section id="blog">
-        <div class="section-heading reveal">
-          <span class="section-number">03 / Field notes</span>
-          <h2>Decisions behind the software.</h2>
-        </div>
-        <div class="blog-grid reveal" id="blog-posts" aria-live="polite">
-          <p class="blog-empty">Loading field notes…</p>
-        </div>
-      </section>
-
-      <section class="contact" id="contact">
-        <div class="section-heading reveal">
-          <span class="section-number">04 / Connect</span>
-          <h2>Let’s build something consequential.</h2>
-        </div>
-        <p class="contact-note reveal">I’m interested in senior software engineering roles where I can own product-facing systems across the stack, strengthen engineering foundations, and help teams ship reliable software.</p>
-        <div class="contact-links reveal">
+        <div class="contact-links">
           <a class="contact-link" href="mailto:johnnoriega22@icloud.com">
             johnnoriega22@icloud.com <span aria-hidden="true">↗</span>
           </a>
@@ -206,23 +215,15 @@
             Download my résumé <span aria-hidden="true">↗</span>
           </a>
         </div>
-        <div class="contact-art reveal" aria-hidden="true">
-          <img
-            src="/assets/contact-greek.jpg"
-            alt=""
-            width="1254"
-            height="1254"
-            loading="lazy"
-          />
-        </div>
       </section>
     </main>
 
     <footer>
-      <span>© <span id="year"></span> John Noriega</span>
-      <span>Denver, Colorado / Built from first principles</span>
+      <span>© <span id="year"></span> John Noriega · <span id="age-name">Dark Age</span></span>
+      <span>Denver, Colorado · Psst: type <kbd>wololo</kbd></span>
     </footer>
 
     <script src="/assets/site.js" defer></script>
+    <script type="module" src="/assets/skirmish.js"></script>
   </body>
 </html>

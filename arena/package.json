@@ -1,0 +1,8 @@
+{
+  "name": "three-colonies-arena",
+  "private": true,
+  "scripts": { "start": "node play.mjs" },
+  "dependencies": {
+    "node-llama-cpp": "3.22.4"
+  }
+}

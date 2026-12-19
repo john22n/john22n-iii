@@ -12,19 +12,43 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
-const observer = new IntersectionObserver(
+const ageName = document.getElementById("age-name");
+const toast = document.getElementById("age-toast");
+const ages = ["Dark Age", "Feudal Age", "Castle Age", "Imperial Age"];
+let currentAge = 0;
+let toastTimer;
+
+function announce(message) {
+  toast.textContent = message;
+  toast.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove("show"), 2600);
+}
+
+// Like the game, ages only advance: scrolling back up keeps the highest age reached.
+const ageObserver = new IntersectionObserver(
   (entries) => {
     entries.forEach((entry) => {
-      if (entry.isIntersecting) {
-        entry.target.classList.add("visible");
-        observer.unobserve(entry.target);
-      }
+      const age = ages.indexOf(entry.target.dataset.age);
+      if (!entry.isIntersecting || age <= currentAge) return;
+      currentAge = age;
+      ageName.textContent = ages[age];
     });
   },
-  { threshold: 0.14 },
+  { threshold: 0.1 },
 );
 
-document.querySelectorAll(".reveal").forEach((element) => observer.observe(element));
+document.querySelectorAll("[data-age]").forEach((section) => ageObserver.observe(section));
+
+let typed = "";
+document.addEventListener("keydown", (event) => {
+  if (event.key.length !== 1 || event.ctrlKey || event.metaKey || event.altKey) return;
+  typed = (typed + event.key.toLowerCase()).slice(-6);
+  if (typed !== "wololo") return;
+  typed = "";
+  const converted = document.body.classList.toggle("converted");
+  announce(converted ? "Wololo! You have been converted." : "Wololo! Back to blue.");
+});
 
 document.querySelectorAll('a[href="/assets/john-noriega-resume.pdf"]').forEach((link) => {
   link.addEventListener("click", () => {
@@ -45,16 +69,12 @@ function renderPosts(posts) {
     return;
   }
 
-  posts.forEach((post, index) => {
+  posts.forEach((post) => {
     const details = document.createElement("details");
     details.className = "post";
 
     const summary = document.createElement("summary");
     summary.className = "post-summary";
-
-    const number = document.createElement("span");
-    number.className = "post-number";
-    number.textContent = `Note ${String(posts.length - index).padStart(3, "0")}`;
 
     const title = document.createElement("h3");
     title.textContent = post.title;
@@ -64,10 +84,6 @@ function renderPosts(posts) {
     meta.className = "post-meta";
     meta.textContent = `${post.category} / ${Math.max(1, Math.ceil(wordCount / 200))} min read`;
 
-    const action = document.createElement("span");
-    action.className = "post-action";
-    action.textContent = "Read note";
-
     const body = document.createElement("div");
     body.className = "post-body";
     post.content.split(/\n\s*\n/).forEach((paragraphText) => {
@@ -76,7 +92,7 @@ function renderPosts(posts) {
       body.append(paragraph);
     });
 
-    summary.append(number, title, meta, action);
+    summary.append(title, meta);
     details.append(summary, body);
     postList.append(details);
   });
@@ -87,7 +103,7 @@ async function loadPosts() {
     const response = await fetch("/api/posts");
     if (!response.ok) throw new Error("Could not load field notes.");
     renderPosts(await response.json());
-  } catch (error) {
+  } catch {
     postList.innerHTML = '<p class="blog-empty">Field notes are unavailable right now.</p>';
   }
 }

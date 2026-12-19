@@ -42,12 +42,25 @@ test('health endpoint reports that the server is available', async () => {
 test('portfolio and resume are publicly available', async () => {
   const portfolio = await fetch(baseUrl);
   assert.equal(portfolio.status, 200);
-  assert.match(await portfolio.text(), /Systems that <span>move\.<\/span>/);
+  const html = await portfolio.text();
+  assert.match(html, /<h1>John Noriega<\/h1>/);
+  assert.ok(html.includes('href="/assets/john-noriega-resume.pdf"'));
 
   const resume = await fetch(`${baseUrl}/assets/john-noriega-resume.pdf`);
   assert.equal(resume.status, 200);
   assert.equal(resume.headers.get('content-type'), 'application/pdf');
   assert.ok((await resume.arrayBuffer()).byteLength > 0);
+});
+
+test('the battlefield can load Three.js and its relative core import', async () => {
+  const entry = await fetch(`${baseUrl}/three/three.module.min.js`);
+  assert.equal(entry.status, 200);
+  assert.match(entry.headers.get('content-type'), /javascript/);
+  const core = (await entry.text()).match(/from\s*["'](\.\/three\.core\.min\.js)["']/);
+  assert.ok(core);
+  const dependency = await fetch(new URL(core[1], entry.url));
+  assert.equal(dependency.status, 200);
+  assert.match(dependency.headers.get('content-type'), /javascript/);
 });
 
 test('case studies and discovery endpoints expose public pages only', async () => {

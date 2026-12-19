@@ -84,6 +84,9 @@ app.use(rateLimit({
 }));
 
 app.use(express.json({ limit: '100kb' }));
+app.get(['/three/three.module.min.js', '/three/three.core.min.js'], (req, res) => {
+  res.sendFile(path.join(__dirname, 'node_modules/three/build', path.basename(req.path)));
+});
 app.get('/assets/john-noriega-resume.pdf', function(req, res) {
   res.setHeader('Cache-Control', 'no-cache');
   res.sendFile(resumePath);
@@ -105,7 +108,7 @@ app.get('/', async function(req, res) {
           visit_count = visit_count + 1
       `, [hashVisitorIp(req.ip)], (error) => error ? reject(error) : resolve());
     });
-  } catch (error) {
+  } catch {
     console.error('Could not record portfolio visit.');
   }
   res.sendFile(path.join(__dirname, 'index.html'));

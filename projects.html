@@ -10,28 +10,35 @@
     <meta property="og:description" content="The implementation and decisions behind sales intake, conversational AI, and a full-stack publishing service." />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://john22n-iii.com/projects" />
-    <meta property="og:image" content="https://john22n-iii.com/assets/hero-sphere.jpg" />
+    <meta property="og:image" content="https://john22n-iii.com/assets/hero-realm.jpg" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Syne:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="/assets/site.css" />
   </head>
   <body class="case-studies">
     <a class="skip-link" href="#main">Skip to content</a>
-    <header>
-      <a class="logo" href="/" aria-label="John Noriega, home">JN<span>/</span></a>
-      <nav aria-label="Main navigation"><a href="/#work">Selected work</a><a href="/#contact">Connect</a></nav>
+    <header class="hud">
+      <a class="logo" href="/" aria-label="John Noriega, home">jn</a>
+      <nav aria-label="Main navigation">
+        <a href="/">Portfolio</a>
+        <a href="/projects" aria-current="page">Case studies</a>
+        <a href="/#blog">Field notes</a>
+        <a href="/#skirmish">Skirmish</a>
+      </nav>
+      <a class="button-link secondary" href="/assets/john-noriega-resume.pdf" target="_blank">Résumé ↗</a>
+      <a class="button-link" href="/#contact">Contact →</a>
     </header>
     <main id="main">
       <section class="case-intro">
-        <p class="eyebrow">John Noriega / Engineering case studies</p>
-        <h1>Behind the <span>systems.</span></h1>
+        <p class="eyebrow">John Noriega · Engineering</p>
+        <h1>Case studies</h1>
         <p class="intro">What I built, why the boundaries matter, and where to inspect the work.</p>
         <div class="hero-actions"><a class="button-link" href="#billboard-source-ai">Sales platform ↓</a><a class="button-link secondary" href="#billboard-source-voicemail-ai">Voice agent ↓</a><a class="button-link secondary" href="#john22n-iii">Portfolio ↓</a></div>
       </section>
       <section class="case-study" id="billboard-source-ai">
-        <div class="section-heading"><span class="section-number">01 / Sales platform</span><h2>From conversation to qualified lead.</h2></div>
+        <div class="section-heading"><span class="section-number">Campaign I · Sales platform</span><h2>From conversation to qualified lead.</h2></div>
         <div class="case-body">
           <p class="project-outcome">$2M+ in sales supported since launch.</p>
           <p>I designed and launched Billboard Source’s AI sales intake and call-routing platform, connecting inbound conversations, transcription, lead qualification, and Nutshell CRM data entry.</p>
@@ -47,7 +54,7 @@
         </div>
       </section>
       <section class="case-study" id="billboard-source-voicemail-ai">
-        <div class="section-heading"><span class="section-number">02 / Python voice agent</span><h2>Useful calls. Bounded failure.</h2></div>
+        <div class="section-heading"><span class="section-number">Campaign II · Python voice agent</span><h2>Useful calls. Bounded failure.</h2></div>
         <div class="case-body">
           <p>I built a Python conversational voice service using Pipecat, OpenAI, and Twilio Media Streams to capture caller requirements and create Nutshell leads. Parameterized PostgreSQL queries retrieve location data.</p>
           <h3>Security and operational tradeoffs</h3>
@@ -60,7 +67,7 @@
         </div>
       </section>
       <section class="case-study" id="john22n-iii">
-        <div class="section-heading"><span class="section-number">03 / This portfolio</span><h2>A small, complete publishing system.</h2></div>
+        <div class="section-heading"><span class="section-number">Campaign III · This portfolio</span><h2>A small, complete publishing system.</h2></div>
         <div class="case-body">
           <p>This site pairs server-delivered HTML and CSS with a Node.js/Express service, SQLite-backed field notes, and WebSocket support. The homepage is the live demo.</p>
           <h3>Decisions</h3>
@@ -71,6 +78,6 @@
         </div>
       </section>
     </main>
-    <footer><span>John Noriega / Denver, Colorado</span><a href="/#contact">Let’s connect ↗</a></footer>
+    <footer><span>John Noriega · Denver, Colorado</span><a href="/#contact">Let’s connect ↗</a></footer>
   </body>
 </html>
