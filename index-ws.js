@@ -84,17 +84,39 @@ app.use(rateLimit({
 }));
 
 app.use(express.json({ limit: '100kb' }));
-app.get(['/three/three.module.min.js', '/three/three.core.min.js'], (req, res) => {
+
+// Relative imports share a release path, even when only a nested game module changes.
+const assetHash = crypto.createHash('sha256');
+const assetPatterns = ['assets/**/*', 'node_modules/three/build/three.{module,core}.min.js'];
+for (const file of fs.globSync(assetPatterns, { cwd: __dirname }).sort()) {
+  const filename = path.join(__dirname, file);
+  if (filename === bundledResumePath || !fs.statSync(filename).isFile()) continue;
+  assetHash.update(file).update(fs.readFileSync(filename));
+}
+const release = `/static/${assetHash.digest('hex').slice(0, 16)}`;
+
+async function sendPage(res, name) {
+  const html = await fs.promises.readFile(path.join(__dirname, name), 'utf8');
+  if (!res.hasHeader('Cache-Control')) res.set('Cache-Control', 'no-cache');
+  res.send(html.replaceAll(/\/assets\/(?!john-noriega-resume\.pdf)/g, `${release}/assets/`));
+}
+
+const files = express.Router();
+files.get(['/three/three.module.min.js', '/three/three.core.min.js'], (req, res) => {
   res.sendFile(path.join(__dirname, 'node_modules/three/build', path.basename(req.path)));
 });
-app.get('/assets/john-noriega-resume.pdf', function(req, res) {
+files.get('/assets/john-noriega-resume.pdf', function(req, res) {
   res.setHeader('Cache-Control', 'no-cache');
   res.sendFile(resumePath);
 });
-app.use('/assets', express.static(path.join(__dirname, 'assets'), {
+files.use('/assets', express.static(path.join(__dirname, 'assets'), {
   fallthrough: false,
-  maxAge: isProduction ? '1d' : 0,
 }));
+app.use('/static/:version', (req, res, next) => {
+  if (isProduction && req.baseUrl === release) res.set('Cache-Control', 'public, max-age=31536000, immutable');
+  next();
+}, files);
+app.use(files);
 
 app.get('/', async function(req, res) {
   try {
@@ -111,7 +133,7 @@ app.get('/', async function(req, res) {
   } catch {
     console.error('Could not record portfolio visit.');
   }
-  res.sendFile(path.join(__dirname, 'index.html'));
+  return sendPage(res, 'index.html');
 });
 
 app.get('/favicon.ico', function(req, res) {
@@ -119,7 +141,7 @@ app.get('/favicon.ico', function(req, res) {
 });
 
 app.get('/projects', function(req, res) {
-  res.sendFile(path.join(__dirname, 'projects.html'));
+  return sendPage(res, 'projects.html');
 });
 
 app.get('/robots.txt', function(req, res) {
@@ -423,7 +445,7 @@ function requireAdmin(req, res, next) {
   const hasValidSession = hasValidAdminSession(sessionCookie);
 
   if (!hasValidKey && !hasValidSession) {
-    if (req.path === '/admin') {
+    if (req.route.path === '/admin') {
       res.setHeader('WWW-Authenticate', 'Basic realm="Blog admin", charset="UTF-8"');
     }
     return res.status(401).json({ error: 'Authentication failed.' });
@@ -441,7 +463,7 @@ app.get('/admin', adminLoginLimiter, requireAdmin, function(req, res) {
     maxAge: adminSessionDuration,
     path: '/api',
   });
-  res.sendFile(path.join(__dirname, 'admin.html'));
+  return sendPage(res, 'admin.html');
 });
 
 app.get('/api/metrics/visitors', requireAdmin, function(req, res) {

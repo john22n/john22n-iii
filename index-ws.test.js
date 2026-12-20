@@ -48,12 +48,38 @@ test('portfolio and resume are publicly available', async () => {
 
   const resume = await fetch(`${baseUrl}/assets/john-noriega-resume.pdf`);
   assert.equal(resume.status, 200);
+  assert.equal(resume.headers.get('cache-control'), 'no-cache');
   assert.equal(resume.headers.get('content-type'), 'application/pdf');
   assert.ok((await resume.arrayBuffer()).byteLength > 0);
 });
 
+test('public pages and the private dashboard load the same asset release', async () => {
+  const releases = new Set();
+  for (const page of ['/', '/projects', '/admin']) {
+    const response = await fetch(baseUrl + page, {
+      headers: page === '/admin' ? { authorization: basicAdminHeader } : {},
+    });
+    assert.equal(response.headers.get('cache-control'), page === '/admin' ? 'no-store' : 'no-cache');
+    const html = await response.text();
+    const assets = [...html.matchAll(/(?:href|src)="([^"]*\/assets\/[^"]+)"/g)];
+    assert.ok(assets.some(([, url]) => url.endsWith('/site.css')));
+    for (const [, url] of assets) {
+      if (url === '/assets/john-noriega-resume.pdf') continue;
+      assert.match(url, /^\/static\/[a-f0-9]+\/assets\//);
+      releases.add(url.split('/')[2]);
+      assert.equal((await fetch(baseUrl + url, { method: 'HEAD' })).status, 200);
+    }
+  }
+  assert.equal(releases.size, 1);
+});
+
 test('the battlefield can load Three.js and its relative core import', async () => {
-  const entry = await fetch(`${baseUrl}/three/three.module.min.js`);
+  const html = await (await fetch(baseUrl)).text();
+  const loader = new URL(html.match(/src="([^"]+\/game\/load.js)"/)[1], baseUrl);
+  const battlefield = await fetch(new URL('../battlefield.js', loader));
+  const three = (await battlefield.text()).match(/from ['"]([^'"]+three\.module\.min\.js)['"]/);
+  const entry = await fetch(new URL(three[1], battlefield.url));
+  assert.equal(entry.url, new URL('../../three/three.module.min.js', loader).href);
   assert.equal(entry.status, 200);
   assert.match(entry.headers.get('content-type'), /javascript/);
   const core = (await entry.text()).match(/from\s*["'](\.\/three\.core\.min\.js)["']/);
@@ -85,16 +111,20 @@ test('case studies and discovery endpoints expose public pages only', async () =
 });
 
 test('admin page requires HTTP Basic authentication', async () => {
-  const unauthorized = await fetch(`${baseUrl}/admin`);
-  assert.equal(unauthorized.status, 401);
-  assert.match(unauthorized.headers.get('www-authenticate'), /^Basic /);
+  for (const path of ['/admin', '/admin/']) {
+    const unauthorized = await fetch(`${baseUrl}${path}`);
+    assert.equal(unauthorized.status, 401);
+    assert.match(unauthorized.headers.get('www-authenticate'), /^Basic /);
+  }
 
   const authorized = await fetch(`${baseUrl}/admin`, {
     headers: { authorization: basicAdminHeader },
   });
   assert.equal(authorized.status, 200);
   assert.match(authorized.headers.get('set-cookie'), /blog_admin=.*HttpOnly.*SameSite=Strict/);
-  assert.match(await authorized.text(), /Field Notes Control Room/);
+  const page = await authorized.text();
+  assert.match(page, /Publishing <i>desk/);
+  assert.match(page, /Age of Experience/);
 });
 
 test('admin visitor metrics count unique hashed IPs and repeat visits', async () => {

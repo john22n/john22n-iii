@@ -1,4 +1,4 @@
-import * as THREE from '/three/three.module.min.js';
+import * as THREE from '../three/three.module.min.js';
 import { landscape, settlement, landmark, resources, treeModel } from './kingdom.js';
 
 // Simulation coordinates (x, y) lie on the XZ plane; Y is height above the ground.

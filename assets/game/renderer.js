@@ -2,7 +2,7 @@ import { COLONIES, H, RESOURCE_COLOR, TC_HP, W, arrowFade, arrowFlight, building
 
 async function artwork(name, width) {
   const image = new Image();
-  image.src = `/assets/${name}.webp`;
+  image.src = new URL(`../${name}.webp`, import.meta.url);
   await image.decode();
   if (!width || !window.createImageBitmap) return image;
   return createImageBitmap(image, {

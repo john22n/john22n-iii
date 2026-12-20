@@ -187,7 +187,7 @@ dd { margin: 0.2rem 0 1rem; font-size: 0.94rem; }
   padding: 2rem var(--gutter);
   text-align: center;
   color: #fff4d7;
-  background: linear-gradient(#08122095, #091221bb 48%, #0c141e), url('/assets/hero-realm.jpg') center/cover;
+  background: linear-gradient(#08122095, #091221bb 48%, #0c141e), url('hero-realm.jpg') center/cover;
 }
 [data-screen="banners"] .game-board { width: min(100%, 960px); }
 .banner-title .eyebrow { color: #f9d797; }
@@ -293,13 +293,13 @@ dd { margin: 0.2rem 0 1rem; font-size: 0.94rem; }
   grid-row: 1 / 3;
   width: clamp(22px, 4cqw, 36px);
   aspect-ratio: 1;
-  background: url("/assets/settlements.webp") 0 100% / 300% auto no-repeat;
+  background: url("settlements.webp") 0 100% / 300% auto no-repeat;
 }
 .stock .food::before { background-position-x: 50%; }
 .stock .gold::before { background-position-x: 100%; }
 .stock strong::before { grid-row: 1; background-position: var(--team) 0; }
 .orders [data-stat="objective"] { font-size: 0.88rem; color: #e1c596; grid-column: span 2; text-align: right; }
-.stock .villagers::before, .stock .soldiers::before { background-image: url("/assets/people.webp"); background-position-x: var(--team); }
+.stock .villagers::before, .stock .soldiers::before { background-image: url("people.webp"); background-position-x: var(--team); }
 .stock .villagers::before { background-position-y: 0; }
 .stock .health::before { content: "♥"; color: #e85d48; background: none; text-align: center; font: 1.65rem/1.2 Georgia, serif; }
 @container (max-width: 710px) {
@@ -333,7 +333,7 @@ dd { margin: 0.2rem 0 1rem; font-size: 0.94rem; }
   content: "";
   grid-row: span 2;
   aspect-ratio: 1;
-  background: url("/assets/settlements.webp") var(--castle) 0 / 300% auto no-repeat;
+  background: url("settlements.webp") var(--castle) 0 / 300% auto no-repeat;
 }
 .game-pick small { display: block; font: 0.76rem/1.45 var(--mono); opacity: 0.85; white-space: pre-line; }
 .win-chance {

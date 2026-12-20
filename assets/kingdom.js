@@ -1,4 +1,4 @@
-import * as THREE from '/three/three.module.min.js';
+import * as THREE from '../three/three.module.min.js';
 
 const cube = new THREE.BoxGeometry();
 const rock = new THREE.DodecahedronGeometry(0.5);
