@@ -1,4 +1,11 @@
-import { COLONIES, H, RESOURCE_COLOR, TC_HP, W, arrowFade, arrowFlight, buildingScale, defenses, gateOffset, sites, wallWidth } from "./rules.js";
+import { ARCHERY, COLONIES, H, RESOURCE_COLOR, TC_HP, W, arrowFade, arrowFlight, buildingScale, defenses, garrison, gateOffset, openPostSite, wallWidth } from "./rules.js";
+import { sightSources, visible, SCOUT_RANGE } from "./vision.js";
+import { clearPath } from "./movement.js";
+import { MINE, mineSite } from "./mines.js";
+
+function hiddenTown(state, c) {
+  return state.started && state.viewer && c.id !== state.viewer.id && !c.inSight;
+}
 
 async function artwork(name, width) {
   const image = new Image();
@@ -94,6 +101,23 @@ export function createRenderer(canvas, reducedMotion, onReady) {
     ctx.clip("evenodd");
     ring();
     ctx.restore();
+    for (const { x, y, buildLeft, hp, tier } of c.posts) {
+      if (!hp) continue;
+      const height = 29 - buildLeft / ARCHERY.seconds * 24;
+      const stone = tier !== ARCHERY.tiers[1];
+      ctx.fillStyle = stone ? "#bcb4a7" : "#5a311b";
+      if (stone) ctx.fillRect(x - 11, y - height, 22, height);
+      else for (const dx of [-10, 6]) ctx.fillRect(x + dx, y - height, 4, height);
+      ctx.fillRect(x - 13, y - height, 26, 5);
+      if (buildLeft) continue;
+      ctx.fillStyle = c.color;
+      ctx.fillRect(x - 10, y - 46, 20, 17);
+      ctx.fillStyle = "#291d17";
+      ctx.fillRect(x - 4, y - 42, 8, 11);
+      ctx.fillStyle = tier === ARCHERY.tiers[2] ? "#d6cfc0" : "#efbc63";
+      ctx.fillRect(x - 14, y - 48, 28, 3);
+      if (stone) for (const dx of [-14, -3, 8]) ctx.fillRect(x + dx, y - 53, 6, 6);
+    }
   }
 
   function nameplate(c) {
@@ -150,7 +174,7 @@ export function createRenderer(canvas, reducedMotion, onReady) {
     if (unit.left) ctx.scale(-1, 1);
     sprite(people, team, soldier ? 1 : 0, 0, 3 - lift, size);
     const harvesting = unit.state === "gather" && unit.task !== "food";
-    if (unit.state === "repair" || harvesting) {
+    if (["repair", "build", "mend"].includes(unit.state) || harvesting) {
       ctx.translate(6, -10);
       const angle = harvesting ? 1.8 * Math.sin(unit.timer * Math.PI / .8) ** 4 : 1.25 * (1 - unit.timer / .65);
       ctx.rotate(reducedMotion.matches ? .6 : angle);
@@ -180,7 +204,78 @@ export function createRenderer(canvas, reducedMotion, onReady) {
     ctx.fillRect(x - width / 2, y, width * Math.max(0, ratio), 3);
   }
 
+  // A half-resolution veil keeps the soft edges independent of display density.
+  // Erase sight from this layer alone, never from the painted map underneath.
+  let fog, brush;
+  function drawFog(project) {
+    if (!fog) {
+      const layer = document.createElement("canvas");
+      layer.width = W / 2;
+      layer.height = H / 2;
+      fog = layer.getContext("2d");
+      brush = fog.createRadialGradient(0, 0, .76, 0, 0, 1.16);
+      brush.addColorStop(0, "#fff");
+      brush.addColorStop(.35, "#ffffffed");
+      brush.addColorStop(.75, "#ffffff35");
+      brush.addColorStop(1, "#ffffff00");
+    }
+    fog.globalCompositeOperation = "copy";
+    fog.fillStyle = "#0c172c91";
+    fog.fillRect(0, 0, W / 2, H / 2);
+    fog.globalCompositeOperation = "destination-out";
+    fog.fillStyle = brush;
+    // The orthographic camera maps the ground to an affine transform. Sample
+    // it once after render so every source follows the latest zoom and pan.
+    const [left, top] = project(0, 0, 0);
+    const [right, bottom] = project(W, H, 0);
+    fog.save();
+    fog.setTransform((right - left) / (2 * W), 0, 0, (bottom - top) / (2 * H), left / 2, top / 2);
+    for (const { x, y, radius } of sightSources(game.viewer)) {
+      fog.save();
+      fog.translate(x, y);
+      fog.scale(radius, radius);
+      fog.fillRect(-1.16, -1.16, 2.32, 2.32);
+      fog.restore();
+    }
+    fog.restore();
+    ctx.drawImage(fog.canvas, 0, 0, W, H);
+
+    ctx.save();
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([3, 3]);
+    for (const track of game.viewer.tracks) {
+      const [x, y] = project(track.x, track.y, 0);
+      ctx.globalAlpha = .35 + .45 / (1 + (game.t - track.at) / 5);
+      ctx.strokeStyle = "#ffe6b6";
+      ctx.fillStyle = track.color;
+      ctx.beginPath();
+      ctx.arc(x, y, 5.5, 0, 2 * Math.PI);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawRivers(scale) {
+    ctx.save();
+    ctx.scale(scale, scale);
+    ctx.fillStyle = "#28778c";
+    for (const r of game.rivers) ctx.fillRect(r.left, r.top, r.right - r.left, r.bottom - r.top);
+    for (const { x, y, horizontal } of game.bridges) {
+      ctx.save();
+      ctx.translate(x, y);
+      if (!horizontal) ctx.rotate(Math.PI / 2);
+      ctx.fillStyle = "#573b26";
+      ctx.fillRect(-32, -22, 64, 44);
+      ctx.fillStyle = "#edb770";
+      for (let i = -32; i < 32; i += 8) ctx.fillRect(i, -18, 7, 36);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
   function minimap() {
+    const scale = 144 / W;
     ctx.save();
     ctx.translate(W - 158, H - 98);
     ctx.fillStyle = "#201913";
@@ -190,17 +285,20 @@ export function createRenderer(canvas, reducedMotion, onReady) {
     ctx.globalAlpha = 0.6;
     ctx.drawImage(valley, 0, 0, 144, 84);
     ctx.globalAlpha = 1;
+    drawRivers(scale);
     for (const c of game.colonies) {
       if (!c.alive) continue;
       ctx.fillStyle = c.color;
-      ctx.strokeStyle = "#fff4d9";
-      ctx.fillRect(c.x * 0.15 - 5, c.y * 0.15 - 5, 10, 10);
-      ctx.strokeRect(c.x * 0.15 - 5, c.y * 0.15 - 5, 10, 10);
+      if (!hiddenTown(game, c)) {
+        ctx.strokeStyle = "#fff4d9";
+        ctx.fillRect(c.x * scale - 5, c.y * scale - 5, 10, 10);
+        ctx.strokeRect(c.x * scale - 5, c.y * scale - 5, 10, 10);
+      }
       ctx.strokeStyle = "#201913";
       for (const unit of c.soldiers) {
         if (unit.mode === "heal") continue;
         ctx.beginPath();
-        ctx.arc(unit.x * 0.15, unit.y * 0.15, 2.5, 0, Math.PI * 2);
+        ctx.arc(unit.x * scale, unit.y * scale, 2.5, 0, Math.PI * 2);
         ctx.stroke();
         ctx.fill();
       }
@@ -215,7 +313,7 @@ export function createRenderer(canvas, reducedMotion, onReady) {
     sceneRequested = true;
     try {
       const { createBattlefield } = await import("../battlefield.js");
-      battlefield = createBattlefield(canvas, COLONIES, buildingScale, sites, valley, onReady);
+      battlefield = createBattlefield(canvas, COLONIES, buildingScale, valley, onReady);
       if (battlefield) onReady();
     } catch (error) {
       console.warn("Using the painted battlefield instead of WebGL.", error);
@@ -258,7 +356,7 @@ export function createRenderer(canvas, reducedMotion, onReady) {
     ctx.restore();
   }
 
-  function draw(state, selection, hover) {
+  function draw(state, selection, hover, placement) {
     const width = canvas.clientWidth;
     if (!width) return;
     // Match the display instead of allocating a desktop-size overlay on a phone.
@@ -272,12 +370,16 @@ export function createRenderer(canvas, reducedMotion, onReady) {
     game = state;
     selected = selection;
     hovered = hover;
-    for (const c of game.colonies) c.structure = structureState(c);
+    for (const c of game.colonies) {
+      if (selected?.id === c.id && hiddenTown(game, c)) selected = null;
+      c.structure = structureState(c);
+    }
     for (const tree of game.deposits.wood) tree.lean = null;
     for (const c of game.colonies) for (const worker of c.villagers) {
       if (worker.task !== "wood" || worker.state !== "gather" || reducedMotion.matches) continue;
       const impact = (1.6 - worker.timer) % 0.8 / 0.8 - 0.5;
-      worker.site.lean = impact > 0
+      const tree = game.viewer ? game.deposits.wood.find(t => t.id === worker.site.id) : worker.site;
+      tree.lean = impact > 0
         ? (worker.left ? -1 : 1) * Math.sin(impact * Math.PI * 4) * (0.3 - impact * 0.6) : 0;
     }
     battlefield?.render(game, selected);
@@ -292,13 +394,14 @@ export function createRenderer(canvas, reducedMotion, onReady) {
     } else {
       drawPaintedMap();
     }
-    drawIndicators();
+    drawIndicators(placement);
   }
 
   function drawPaintedMap() {
     // Crop out the illustration's permanent forest during non-WebGL matches.
     if (game.started) ctx.drawImage(valley, valley.width*.23, valley.height*.29, valley.width*.54, valley.height*.58, 0, 0, W, H);
     else ctx.drawImage(valley, 0, 0, W, H);
+    drawRivers(1);
     for (const { x, y, height, cut, lean } of game.deposits.wood) {
       const age = cut ? game.t - cut.at : 0;
       if (cut && (age >= 1.4 || reducedMotion.matches)) continue;
@@ -319,6 +422,34 @@ export function createRenderer(canvas, reducedMotion, onReady) {
       }
     });
     if (game.started) {
+      for (const { guide, from, resource, heading, stride } of game.wagons) {
+        ctx.save();
+        ctx.translate(guide.x, guide.y);
+        if (Math.cos(heading) < 0) ctx.scale(-1, 1);
+        ctx.fillStyle = "#653a20";
+        ctx.fillRect(-19, -13, 36, 5);
+        ctx.fillRect(9, -16, 15, 9);
+        ctx.fillRect(20, -22, 8, 8);
+        ctx.fillStyle = "#fff0ce";
+        ctx.fillRect(-12, -23, 15, 12);
+        ctx.fillStyle = from.color;
+        ctx.fillRect(-7, -23, 5, 12);
+        ctx.fillStyle = RESOURCE_COLOR[resource];
+        ctx.fillRect(-20, -19, 8, 7);
+        for (const x of [-15, -2]) {
+          ctx.save();
+          ctx.translate(x, -5);
+          ctx.rotate(reducedMotion.matches ? 0 : stride / 5);
+          ctx.fillStyle = "#352416";
+          ctx.beginPath();
+          ctx.arc(0, 0, 5, 0, Math.PI*2);
+          ctx.fill();
+          ctx.fillStyle = "#dfb06a";
+          ctx.fillRect(-4, -1, 8, 2);
+          ctx.restore();
+        }
+        ctx.restore();
+      }
       for (const { unit, team, at } of game.fallen) drawUnit(unit, team, !!unit.maxHp, game.t - at);
       game.colonies.forEach((c, team) => {
         for (const v of c.villagers) if (v.state !== "sheltered") drawUnit(v, team, false);
@@ -350,6 +481,7 @@ export function createRenderer(canvas, reducedMotion, onReady) {
   }
 
   function drawProjectile(arrow, project) {
+    if (game.viewer && !visible(game.viewer, arrow.shot ? { x: arrow.x2, y: arrow.y2 } : arrow.target)) return;
     const [x, y] = project(arrow.x1, arrow.y1, arrow.height);
     const { target } = arrow;
     const [endX, endY] = arrow.shot ? project(arrow.x2, arrow.y2, 14)
@@ -406,9 +538,79 @@ export function createRenderer(canvas, reducedMotion, onReady) {
     ctx.restore();
   }
 
-  function drawIndicators() {
+  function drawIndicators(placement) {
     const project = (x, y, height) => battlefield && game.started ? battlefield.project(x, y, height) : [x, y];
+    if (game.started && game.viewer) drawFog(project);
+    for (const c of game.colonies) for (const m of c.mines ?? []) {
+      const [x, y] = project(m.x, m.y, 0);
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(Math.PI / 4);
+      ctx.fillStyle = "#251c17";
+      ctx.strokeStyle = c.color;
+      ctx.lineWidth = 2;
+      ctx.fillRect(-6, -6, 12, 12);
+      ctx.strokeRect(-6, -6, 12, 12);
+      ctx.fillStyle = game.t >= m.armedAt ? "#ffb442" : "#bbb";
+      ctx.fillRect(-2.5, -2.5, 5, 5);
+      ctx.restore();
+    }
+    if (placement?.point) {
+      const { x, y } = placement.point;
+      const mine = placement.action === "mine";
+      const valid = placement.scout ? x >= 0 && x <= W && y >= 0 && y <= H && clearPath(game.plots, placement.point, placement.point)
+        : mine ? mineSite(game, game.viewer, placement.point)
+        : visible(game.viewer, placement.point) && openPostSite(game, placement.point);
+      const [cx, cy] = project(x, y, 0);
+      const radius = placement.scout ? SCOUT_RANGE : mine ? MINE.radius : ARCHERY.tiers[game.viewer.age].range;
+      const rx = project(x + radius, y, 0)[0] - cx;
+      const ry = project(x, y + radius, 0)[1] - cy;
+      ctx.save();
+      ctx.strokeStyle = valid ? "#acffd0" : "#ff8777";
+      ctx.fillStyle = valid ? "#48ff9830" : "#ff462430";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 4]);
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, Math.abs(rx), Math.abs(ry), 0, 0, 2*Math.PI);
+      ctx.fill();
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.strokeRect(cx - 16, cy - 12, 32, 24);
+      ctx.fillStyle = "#201913e6";
+      ctx.fillRect(cx - 55, cy - 48, 110, 25);
+      ctx.fillStyle = ctx.strokeStyle;
+      ctx.font = "bold 14px Georgia";
+      ctx.textAlign = "center";
+      ctx.fillText(!valid ? "Blocked" : placement.scout ? "Scout here" : mine ? "Lay mine" : "Build here", cx, cy - 31);
+      ctx.restore();
+    }
     for (const [team, c] of game.colonies.entries()) {
+      for (const p of c.posts) {
+        if (!p.hp) continue;
+        const [px, py] = battlefield ? project(p.x, p.y, p.tier === ARCHERY.tiers[3] ? 80 : 65) : [p.x, p.y - 60];
+        if (game.player && c.posts.length > 1) {
+          ctx.save();
+          ctx.font = "bold 13px Georgia";
+          ctx.textAlign = "center";
+          ctx.fillStyle = "#241f18";
+          ctx.fillRect(px - 10, py - 29, 20, 17);
+          ctx.fillStyle = "#ffda85";
+          ctx.fillText(p.id.split("-").at(-1), px, py - 16);
+          ctx.restore();
+        }
+        if (p.buildLeft) bar(px, py, 44, 1 - p.buildLeft / ARCHERY.seconds, "#a9dcff");
+        if (p.hp < p.tier.maxHp) bar(px, py - 7, 44, p.hp / p.tier.maxHp, "#ffd466");
+        const inside = garrison(c, p);
+        if (inside) {
+          ctx.fillStyle = "#241f18";
+          ctx.fillRect(px - 19, py - 3, 38, 9);
+          for (let i = 0; i < ARCHERY.capacity; i++) {
+            ctx.fillStyle = i < inside ? "#ffda85" : "#74644c";
+            ctx.fillRect(px - 16 + i * 9, py - 1, 5, 5);
+          }
+        }
+      }
+      if (hiddenTown(game, c)) continue;
       const [x, base] = project(c.x, c.y + gateOffset + 4, 3);
       drawSmoke(c, project);
       if (c.soldiers.some(s => s.mode === "heal")) {
@@ -439,14 +641,38 @@ export function createRenderer(canvas, reducedMotion, onReady) {
     }
 
     for (const arrow of game.arrows) drawProjectile(arrow, project);
+    for (const blast of game.blasts) {
+      const [x, y] = project(blast.x, blast.y, 0);
+      const t = reducedMotion.matches ? .3 : (game.t - blast.at) / .85;
+      const radius = Math.abs(project(blast.x + MINE.radius, blast.y, 0)[0] - x) * Math.min(1, .35 + t * 3);
+      ctx.save();
+      ctx.globalAlpha = 1 - t;
+      const glow = ctx.createRadialGradient(x, y, 0, x, y, radius);
+      glow.addColorStop(0, t < .4 ? "#fffbd2" : "#584237");
+      glow.addColorStop(.55, t < .5 ? "#ff8216" : "#523e36");
+      glow.addColorStop(1, "#aa340000");
+      ctx.fillStyle = glow;
+      ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+      ctx.strokeStyle = "#ffcf75";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.ellipse(x, y, radius, radius * .6, 0, 0, 2 * Math.PI);
+      ctx.stroke();
+      ctx.restore();
+    }
     if (game.started) minimap();
   }
 
   // Controls
 
   function hit(game, x, y) {
-    if (battlefield && game.started) return battlefield.hit(x, y);
+    if (battlefield && game.started) {
+      const target = battlefield.hit(x, y);
+      if (target && game.colonies.some(c => c.id === target.id && hiddenTown(game, c))) return null;
+      return target;
+    }
     for (const c of game.colonies) {
+      if (hiddenTown(game, c)) continue;
       for (let i = 0; i < c.age; i++) {
         const [dx, dy] = c.spots[i];
         if (Math.abs(x - c.x - dx) < landmarkSize / 2 && y > c.y + dy + 20 - landmarkSize && y < c.y + dy + 20) return { id: c.id, index: i };
@@ -467,6 +693,7 @@ export function createRenderer(canvas, reducedMotion, onReady) {
   return {
     ready,
     prepareScene, draw, hit, canvasPoint,
+    ground: (x, y) => battlefield ? battlefield.ground(x, y) : { x: Math.round(x), y: Math.round(y) },
     get is3D() { return !!battlefield; },
     reset: () => battlefield?.reset(),
     navigate: (x, y) => battlefield?.navigate(x, y),

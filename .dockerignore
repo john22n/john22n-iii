@@ -1,5 +1,8 @@
-node_modules
-arena
+**/node_modules
+arena/*
+!arena/package*.json
+!arena/model.mjs
+!arena/spectator.mjs
 .amp
 *.gguf
 .git

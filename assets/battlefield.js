@@ -1,8 +1,10 @@
 import * as THREE from '../three/three.module.min.js';
-import { landscape, settlement, landmark, resources, treeModel } from './kingdom.js';
+import { landscape, settlement, landmark, resources, terrainBounds, treeModel } from './kingdom.js';
+import { ARCHERY, H, RESOURCE_COLOR, W } from './game/rules.js';
+import { clearPath } from './game/movement.js';
 
 // Simulation coordinates (x, y) lie on the XZ plane; Y is height above the ground.
-export function createBattlefield(canvas, colonies, buildingScale, sites, valley, redraw) {
+export function createBattlefield(canvas, colonies, buildingScale, valley, redraw) {
   const surface = document.createElement('canvas');
   const context = surface.getContext('webgl2', { alpha: false });
   if (!context) return null;
@@ -17,15 +19,39 @@ export function createBattlefield(canvas, colonies, buildingScale, sites, valley
   const world = new THREE.Group();
   const falling = new THREE.Group();
   scene.add(falling);
-  const trees = sites.wood.map(treeModel);
-  const layers = resources(sites);
-  world.add(landscape(colonies, buildingScale, sites, valley), ...trees);
-  for (const { group } of layers) world.add(group);
+  let ridges, terrain, trees, layers;
+  function loadMap(game) {
+    if (terrain) {
+      for (const group of [terrain, ...trees, ...layers.map(layer => layer.group)]) {
+        group.removeFromParent();
+        group.traverse(mesh => {
+          if (mesh.isInstancedMesh) mesh.dispose();
+          else if (mesh.isMesh) {
+            mesh.geometry.dispose();
+            mesh.material.map?.dispose();
+            mesh.material.dispose();
+          }
+        });
+      }
+    }
+    ridges = game.ridges;
+    terrain = landscape(colonies, buildingScale, game, valley);
+    const [vertical, horizontal] = game.rivers;
+    junction.value.set(game.bridges[0].x, (horizontal.top + horizontal.bottom) / 2);
+    banks.value.set(horizontal.left || -120, horizontal.right === W ? W + 120 : horizontal.right,
+      vertical.bottom === H ? H + 200 : vertical.bottom);
+    trees = game.deposits.wood.map(treeModel);
+    layers = resources(game.deposits);
+    world.add(terrain, ...trees);
+    for (const { group } of layers) world.add(group);
+    renderer.shadowMap.needsUpdate = true;
+    previousView.identity();
+  }
   const sun = new THREE.DirectionalLight(0xffd199, 3.55);
-  sun.position.set(-290, 480, -145);
-  sun.target.position.set(480, 0, 280);
+  sun.position.set(-360, 600, -180);
+  sun.target.position.set(W / 2, 0, H / 2);
   sun.castShadow = true;
-  Object.assign(sun.shadow.camera, { left: -620, right: 620, top: 620, bottom: -620, far: 1900 });
+  Object.assign(sun.shadow.camera, { left: -775, right: 775, top: 775, bottom: -775, far: 2300 });
   sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.normalBias = 1.1;
@@ -61,7 +87,7 @@ export function createBattlefield(canvas, colonies, buildingScale, sites, valley
   const tint = new THREE.Color();
   let figures;
   // Keep armor silhouettes apart without changing pathfinding or attack range.
-  function spaceSoldiers(colonies) {
+  function spaceSoldiers({ colonies, troopPlots }) {
     const troops = colonies.flatMap(c => c.soldiers.filter(s => s.mode !== 'heal'));
     for (const s of troops) {
       s.drawX = s.x;
@@ -86,17 +112,18 @@ export function createBattlefield(canvas, colonies, buildingScale, sites, valley
     }
     for (const s of troops) {
       const dx = s.drawX - s.x, dy = s.drawY - s.y;
-      const scale = Math.min(1, 24 / Math.hypot(dx, dy));
+      let scale = Math.min(1, 24 / Math.hypot(dx, dy));
+      if (!clearPath(troopPlots, s, { x: s.x + dx * scale, y: s.y + dy * scale })) scale = 0;
       s.drawX = s.x + dx * scale;
       s.drawY = s.y + dy * scale;
     }
   }
 
   function drawFigures(game) {
-    spaceSoldiers(game.colonies);
+    spaceSoldiers(game);
     // Wildlife and moving building details share the figures' draw call.
-    const capacity = game.colonies.reduce((n,c) => n + 15 * c.villagers.length + 36 * c.soldiers.length
-      + 108, 180 + 44 * game.fallen.length + 8 * game.cuts.length);
+    const capacity = game.colonies.reduce((n,c) => n + 15 * c.villagers.length + 36 * c.soldiers.length + 52 * c.posts.length
+      + 108, 180 + 44 * game.fallen.length + 8 * game.cuts.length + 56 * game.wagons.length);
     if (!figures || figures.instanceMatrix.count < capacity) {
       if (figures) {
         scene.remove(figures);
@@ -119,6 +146,169 @@ export function createBattlefield(canvas, colonies, buildingScale, sites, valley
       body.multiply(stance.makeRotationX(-tilt * Math.PI / 2));
       body.elements[13] += tilt * 5 - Math.max(0, age - .95) * 24;
     }
+    function archeryPost(c, post) {
+      if (!post.hp) {
+        if (!reducedMotion.matches) debris(post.x, post.y, (game.t - post.destroyedAt) / .9, 28, 14);
+        return;
+      }
+      const progress = 1 - post.buildLeft / ARCHERY.seconds;
+      const deck = 4 + Math.min(25, progress * 36);
+      const stone = post.tier !== ARCHERY.tiers[1];
+      const imperial = post.tier === ARCHERY.tiers[3];
+      body.makeTranslation(post.x, 1, post.y);
+      piece(0, 2, 0, 34, 4, 29, 0x736353, body);
+      piece(0, 4, 0, 29, 3, 24, 0xb6a384, body);
+      if (stone) {
+        piece(0, deck/2, 0, 24, deck, 21, 0x8c8990, body);
+        for (let y = 6; y < deck; y += 5) {
+          piece(0, y, 0, 25, 4, 22, y % 2 ? 0xc4baa6 : 0xa7a4a1, body);
+        }
+        for (const side of [-1, 1]) {
+          piece(side*11, deck/2, 10, 4, deck, 4, 0xe2d5ba, body);
+          if (imperial) piece(side*13, deck/2, 0, 5, deck, 18, iron, body);
+        }
+        if (deck >= 17) piece(0, 10, 12, 7, 12, 2, leather, body);
+        if (deck >= 25) piece(0, 22, 12, 3, 7, 2, iron, body);
+      } else for (const side of [-1, 1]) {
+        for (const z of [-8, 8]) piece(side*9, deck/2, z, 4, deck, 4, leather, body);
+        if (progress > .45) piece(0, deck-8, 9, 3, 24, 2, 0xbd7843, body, side*.85);
+      }
+      if (progress < 1) {
+        for (const z of [15, 19]) piece(6, 3, z, 22, 3, 3, 0xd79858, body);
+      }
+      if (progress < .65) return;
+      piece(0, deck, 0, stone ? 32 : 26, 4, 23, stone ? iron : 0x95562d, body);
+      piece(0, deck, 12, 24, 2, 2, imperial ? gold : c.color, body);
+      for (const side of [-1, 1]) {
+        piece(side*10, 38, -6, 3, 17, 4, stone ? iron : leather, body);
+        piece(side*9, 33, 9, 6, 7, 4, stone ? ivory : c.color, body);
+        if (stone) piece(side*10, 24, 13, 6, 12, 2, c.color, body);
+      }
+      if (progress < .86) return;
+      piece(0, 46, 0, 30, 3, 25, iron, body);
+      if (stone) {
+        piece(0, 49, 0, 32, 4, 26, 0xc4baa6, body);
+        for (const x of [-12, 0, 12]) for (const z of [-10, 10]) {
+          piece(x, 53, z, 7, 6, 6, ivory, body);
+        }
+        if (imperial) {
+          piece(0, 48, 14, 33, 3, 2, gold, body);
+          piece(0, 57, 0, 2, 20, 2, gold, body);
+          piece(8, 62, 0, 15, 9, 2, c.color, body);
+          piece(0, 68, 0, 4, 4, 4, gold, body);
+        }
+      } else {
+        piece(0, 49, 0, 24, 4, 20, c.color, body);
+        piece(0, 52, 0, 15, 3, 13, c.color, body);
+        piece(0, 55, 0, 6, 3, 6, gold, body);
+      }
+      if (progress < 1) return;
+      const recoil = reducedMotion.matches ? 0 : Math.max(0, post.arrowIn - ARCHERY.interval + .3) * 8;
+      piece(0, 35, 5, 7, 9, 6, c.color, body);
+      piece(0, 41, 5, 6, 5, 6, 0xffbf83, body);
+      piece(0, 44, 5, 8, 3, 7, steel, body);
+      piece(3, 37, 9-recoil, 3, 3, 8, ivory, body);
+      for (const end of [-1, 1]) piece(5, 37+end*3, 13-recoil, 1.5, 7, 2, gold, body, end*.45);
+    }
+    function wagon({ guide, heading, stride, from, resource }) {
+      const roll = reducedMotion.matches ? 0 : -stride / 5;
+      const trot = Math.sin(roll * 1.5);
+      body.makeRotationY(-heading).setPosition(guide.x, 1, guide.y);
+      piece(0, 1, 0, 46, .5, 15, 0x51442e, body);
+      // Oak bed, iron rims and a striped canvas hood over the front of the load.
+      piece(-9, 7, 0, 25, 4, 16, leather, body);
+      for (const side of [-1, 1]) {
+        piece(-9, 11, side*7, 25, 5, 2, 0xb86b32, body);
+        piece(8, 8, side*4, 20, 2, 2, leather, body);
+        for (const axle of [-16, -2]) {
+          weapon.makeRotationZ(roll).setPosition(axle, 6, side*9).premultiply(body);
+          piece(0, 0, 0, 9, 9, 2, iron, weapon);
+          piece(0, 0, 0, 9, 9, 2, iron, weapon, Math.PI/4);
+          piece(0, 0, side, 9, 2, 2, 0xc99252, weapon);
+          piece(0, 0, side, 2, 9, 2, 0xc99252, weapon);
+          piece(0, 0, side*2, 3, 3, 2, gold, weapon);
+        }
+        for (const end of [-1, 1]) piece(16 + end*5, 5, side*3, 3, 9, 3, leather, body, side*end*trot*.52);
+      }
+      for (let j = 0; j < 3; j++) {
+        const cloth = j === 1 ? from.color : ivory;
+        piece(-9 + j*5, 18, 0, 5, 4, 12, cloth, body);
+        for (const side of [-1, 1]) piece(-9 + j*5, 15, side*7, 5, 6, 4, cloth, body);
+        piece(-16, 13 + (j === 1 ? 3 : 0), (j-1)*4, 7, 6, 4, RESOURCE_COLOR[resource], body);
+      }
+      piece(-20, 20, 5, 1, 20, 1, leather, body);
+      piece(-25, 27, 5, 11, 7, 1, from.color, body, trot*.1);
+      piece(16, 11, 0, 15, 8, 8, 0x9e5227, body);
+      piece(15, 12, 0, 4, 9, 9, from.color, body);
+      piece(22, 16, 0, 6, 11, 6, 0x9e5227, body, -.35);
+      piece(26, 19 + trot, 0, 9, 5, 6, 0xbc713a, body);
+      piece(29, 19 + trot, 0, 2, 6, 7, leather, body);
+      piece(21, 19, 0, 3, 9, 5, leather, body, -.35);
+    }
+    function regiment(type, color, stride, swing, armor) {
+      if (type === 'siege') {
+        // Suspended oak ram inside a roofed, four-wheeled frame.
+        for (const side of [-1, 1]) {
+          piece(side*7, 7, 0, 3, 4, 27, leather, body);
+          for (const z of [-8, 8]) {
+            piece(side*9, 4, z, 3, 8, 8, iron, body);
+            piece(side*11, 4, z, 2, 4, 4, gold, body);
+            piece(side*7, 13, z, 3, 13, 3, 0xad703d, body);
+          }
+          piece(side*5, 21, 0, 13, 4, 28, color, body, -side*.46);
+        }
+        piece(0, 24, 0, 3, 3, 29, gold, body);
+        piece(0, 12, 4+swing*6, 9, 9, 32, 0xb87a3f, body);
+        piece(0, 12, 18+swing*6, 11, 11, 7, armor, body);
+        return;
+      }
+      if (type === 'cavalry') {
+        for (const side of [-1, 1]) {
+          for (const z of [-8, 8]) piece(side*4, 6, z+side*stride*3, 4, 12, 4, leather, body);
+        }
+        piece(0, 13, 0, 12, 10, 24, 0x9d5729, body);
+        piece(0, 15, 0, 14, 10, 11, color, body);
+        piece(0, 19, 10, 8, 14, 7, leather, body);
+        piece(0, 24, 15, 8, 7, 13, 0xb86b32, body);
+        piece(0, 24, 18, 9, 8, 2, gold, body);
+        body.multiply(stance.makeTranslation(0, 11, 0));
+      } else {
+        if (type === 'scout') body.scale(size.set(.82,.82,.82));
+        for (const side of [-1, 1]) piece(side*3, 4, side*stride*3, 4, 9, 5, leather, body);
+      }
+      piece(0, 13, 0, 11, 12, 8, color, body);
+      piece(0, 10, 0, 12, 2, 9, leather, body);
+      piece(0, 22, 0, 8, 7, 8, 0xffbf83, body);
+      piece(0, 22, 4, 7, 2, 1, iron, body);
+      piece(0, 26, 0, 11, 5, 10, type === 'archer' || type === 'scout' ? color : armor, body);
+      if (type === 'archer') {
+        piece(4, 17, -6, 5, 14, 4, leather, body, -.3);
+        piece(6, 25, -6, 4, 6, 2, ivory, body, -.3);
+        weapon.makeRotationY(Math.PI/2).setPosition(-5, 15, 10-swing*4).premultiply(body);
+        for (const end of [-1, 1]) piece(0, end*6, 0, 2, 14, 3, gold, weapon, end*.48);
+        piece(-3, 0, 0, 1, 24, 1, ivory, weapon);
+        piece(2, 0, 0, 19, 1.5, 2, iron, weapon);
+        return;
+      }
+      const lance = type === 'spear' || type === 'cavalry';
+      if (type === 'infantry') {
+        piece(6, 13, 6, 12, 16, 3, iron, body);
+        piece(6, 13, 8, 10, 14, 2, color, body);
+        piece(6, 13, 9, 5, 5, 2, gold, body, .78);
+      } else if (type === 'scout') {
+        piece(0, 17, -6, 12, 14, 3, color, body);
+        piece(3, 31, 0, 3, 10, 3, ivory, body, -.65);
+      }
+      weapon.makeRotationX(.2 + swing*1.35).setPosition(-7, 14, 4).premultiply(body);
+      if (lance) {
+        piece(0, 6, 0, 2, 32, 2, leather, weapon);
+        piece(0, 25, 0, 4, 8, 3, steel, weapon);
+        piece(5, 18, 0, 10, 5, 1, color, weapon);
+      } else {
+        piece(0, 1, 0, 8, 2, 3, gold, weapon);
+        piece(0, 8, 0, 3, type === 'scout' ? 9 : 15, 2, steel, weapon);
+      }
+    }
     function soldier(s, c, age = 0) {
       const samurai = c.id === 'jpm', knight = c.id === 'koxa';
       const stride = s.marching && !reducedMotion.matches ? Math.sin(s.stride / 4) : 0;
@@ -127,11 +317,24 @@ export function createBattlefield(canvas, colonies, buildingScale, sites, valley
       const swing = reducedMotion.matches ? 0 : Math.max(0, 1 - elapsed / .55);
       const recoil = reducedMotion.matches ? 0 : Math.max(0, 1 - (game.t - s.hitAt) / .23);
       const forward = (firing ? -3 : 3) * swing - 3 * recoil;
-      const armor = recoil > .5 ? 0xffaf71 : samurai ? 0x263959 : steel;
+      const unique = !s.type || s.type === 'unique';
+      const armor = recoil > .5 ? 0xffaf71 : unique && samurai ? 0x263959 : steel;
       body.makeRotationY(s.facing).setPosition(s.drawX + Math.sin(s.facing) * forward,
         1 + Math.abs(stride) * 1.5, s.drawY + Math.cos(s.facing) * forward);
       if (age) fall(age);
       if (age < .48) piece(s.drawX, 1.9, s.drawY, 14, .4, 10, 0x434032);
+      if (unique) uniqueSoldier(c, samurai, knight, armor, stride, swing, firing, elapsed);
+      else regiment(s.type, c.color, stride, swing, armor);
+      if (elapsed < .22 && !reducedMotion.matches) {
+        for (let j = 0; j < 4; j++) {
+          const a = j * Math.PI / 2 + .65;
+          const radius = 3 + 42 * elapsed;
+          piece(s.impact.x + Math.cos(a)*radius, 18 + Math.sin(a)*radius + 30*elapsed,
+            s.impact.y + 5, 6 - elapsed*22, 2, 2, j%2 ? gold : 0xfff6c2, null, a);
+        }
+      }
+    }
+    function uniqueSoldier(c, samurai, knight, armor, stride, swing, firing, elapsed) {
       for (const side of [-1, 1]) {
         piece(side*3, 4, side*stride*3, 4, 8, 5, leather, body);
         piece(side*3, 6, side*stride*3, 4.5, 3, 5.5, iron, body);
@@ -191,14 +394,6 @@ export function createBattlefield(canvas, colonies, buildingScale, sites, valley
         piece(0, 10, 0, knight ? 3 : 2, 13, 2, steel, weapon);
         piece(samurai ? 1 : 0, 18, 0, 1.5, 5, 1.5, 0xf9ffff, weapon, samurai ? -.4 : 0);
       }
-      if (elapsed < .22 && !reducedMotion.matches) {
-        for (let j = 0; j < 4; j++) {
-          const a = j * Math.PI / 2 + .65;
-          const radius = 3 + 42 * elapsed;
-          piece(s.impact.x + Math.cos(a)*radius, 18 + Math.sin(a)*radius + 30*elapsed,
-            s.impact.y + 5, 6 - elapsed*22, 2, 2, j%2 ? gold : 0xfff6c2, null, a);
-        }
-      }
     }
     function villager(unit, c, age = 0) {
       const { x, y:z, stride = 0 } = unit;
@@ -237,7 +432,7 @@ export function createBattlefield(canvas, colonies, buildingScale, sites, valley
               r, r*.7, r, mining ? gold : 0xe9b375, null, j+t*5);
           }
         }
-      } else if (unit.state === 'repair') {
+      } else if (['repair', 'build', 'mend'].includes(unit.state)) {
         const swing = reducedMotion.matches ? .5 : (1 - unit.timer / .65) ** 2;
         weapon.makeRotationZ(-side * (.15 + 1.35 * swing)).setPosition(side*6, 12, 1).premultiply(body);
         piece(0, 5, 0, 2, 14, 2, leather, weapon);
@@ -274,7 +469,8 @@ export function createBattlefield(canvas, colonies, buildingScale, sites, valley
       }
     }
     // Follow the open meadows between the groves and the building plots.
-    for (const [x, z, phase] of [[165, 339, 0], [188, 365, .6], [813, 309, 2], [825, 335, 2.8]]) {
+    const bank = junction.value.y;
+    for (const [x, z, phase] of [[205, bank - 56, 0], [235, bank + 50, .6], [1016, bank - 56, 2], [1031, bank + 54, 2.8]]) {
       const a = clock * .26 + phase;
       const stride = Math.sin(clock * 5 + phase) * .32;
       const graze = Math.max(0, Math.sin(a * 3)) ** 4;
@@ -300,7 +496,9 @@ export function createBattlefield(canvas, colonies, buildingScale, sites, valley
     if (!reducedMotion.matches) for (const { x, y, height, cut } of game.cuts) {
       debris(x + cut.direction * height * .7, y, (game.t - cut.at - .85) / .5, 24, 8);
     }
+    for (const cart of game.wagons) wagon(cart);
     for (const [team, c] of game.colonies.entries()) {
+      for (const post of c.posts) archeryPost(c, post);
       for (const s of c.soldiers) if (s.mode !== 'heal') soldier(s, c);
       for (const unit of c.villagers) if (unit.state !== 'sheltered') villager(unit, c);
       const { gate, collapse, rebuilding, repair } = c.structure;
@@ -394,13 +592,15 @@ export function createBattlefield(canvas, colonies, buildingScale, sites, valley
     if (i) figures.instanceColor.needsUpdate = true;
   }
 
-  const camera = new THREE.OrthographicCamera(-480, 480, 280, -280, 1, 3000);
+  const camera = new THREE.OrthographicCamera(-W / 2, W / 2, H / 2, -H / 2, 1, 3000);
   // Reuse both color and depth so troops still disappear behind walls and trees.
   const backdrop = new THREE.WebGLRenderTarget(1, 1, { depthTexture: new THREE.DepthTexture(1, 1) });
   const time = { value: 0 };
+  const junction = { value: new THREE.Vector2() };
+  const banks = { value: new THREE.Vector3() };
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const background = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
-    uniforms: { colorMap: { value: backdrop.texture }, depthMap: { value: backdrop.depthTexture }, time },
+    uniforms: { colorMap: { value: backdrop.texture }, depthMap: { value: backdrop.depthTexture }, time, junction, banks },
     vertexShader: `varying vec2 vUv, ground;
       void main() {
         vUv = uv;
@@ -413,15 +613,19 @@ export function createBattlefield(canvas, colonies, buildingScale, sites, valley
       }`,
     fragmentShader: `varying vec2 vUv, ground;
       uniform float time;
+      uniform vec2 junction;
+      uniform vec3 banks;
       uniform sampler2D colorMap, depthMap;
       void main() {
         gl_FragDepth = texture2D(depthMap, vUv).r;
         gl_FragColor = texture2D(colorMap, vUv);
-        if (ground.x < 95.) {
+        bool mainRiver = abs(ground.y - junction.y) < 26. && ground.x >= banks.x && ground.x <= banks.y;
+        if (ground.x < 95. || mainRiver || (abs(ground.x - junction.x) < 26. && ground.y < banks.z)) {
           vec3 pixel = gl_FragColor.rgb;
           float stream = smoothstep(.025, .15, min(pixel.g, pixel.b) - pixel.r);
-          float wave = sin(ground.y * .51 - time * 4. + sin(ground.x * .22 + time));
-          gl_FragColor.rgb += stream * (.035 * wave + .18 * smoothstep(.85, 1., wave));
+          vec2 flow = mainRiver ? ground.yx : ground;
+          float wave = sin(flow.y * .27 - time * 3. + sin(flow.x * .28 + time));
+          gl_FragColor.rgb += stream * (.025 * wave + .14 * smoothstep(.93, 1., wave));
         }
         #include <colorspace_fragment>
       }`,
@@ -444,7 +648,7 @@ export function createBattlefield(canvas, colonies, buildingScale, sites, valley
   function reset() {
     zoom = 1;
     mapFocus = false;
-    center.set(480, 22, 280);
+    center.set(W / 2, 22, H / 2);
   }
   reset();
   function positionCamera() {
@@ -452,11 +656,11 @@ export function createBattlefield(canvas, colonies, buildingScale, sites, valley
     camera.position.copy(offset).add(center);
     camera.lookAt(center);
     // Keep the painted edges in frame even when zooming out at a map corner.
-    const halfWidth = 480 / camera.zoom;
-    const halfDepth = 280 / camera.zoom / Math.sin(.84);
-    camera.position.x += THREE.MathUtils.clamp(center.x, halfWidth - 92, 1052 - halfWidth) - center.x;
+    const halfWidth = W / (2 * camera.zoom);
+    const halfDepth = H / (2 * camera.zoom * Math.sin(.84));
+    camera.position.x += THREE.MathUtils.clamp(center.x, halfWidth + terrainBounds.left, terrainBounds.right - halfWidth) - center.x;
     const focusZ = center.z - center.y / Math.tan(.84);
-    camera.position.z += THREE.MathUtils.clamp(focusZ, halfDepth - 190, 710 - halfDepth) - focusZ;
+    camera.position.z += THREE.MathUtils.clamp(focusZ, halfDepth + terrainBounds.top, terrainBounds.bottom - halfDepth) - focusZ;
     camera.updateProjectionMatrix();
     controls.querySelector('[data-view="out"]').disabled = zoom <= 1;
     controls.querySelector('[data-view="in"]').disabled = zoom >= 4;
@@ -485,20 +689,27 @@ export function createBattlefield(canvas, colonies, buildingScale, sites, valley
   return {
     reset,
     navigate(x, y) {
-      mapFocus = x >= 802 && x <= 946 && y >= 462 && y <= 546;
+      const u = (x - (W - 158)) / 144, v = (y - (H - 98)) / 84;
+      mapFocus = u >= 0 && u <= 1 && v >= 0 && v <= 1;
       if (!mapFocus) return false;
-      center.set((x-802)/.15,38,(y-462)/.15);
+      center.set(u * W, 38, v * H);
       zoom = Math.max(zoom, 2);
       redraw();
       return true;
     },
     hit(x, y) {
-      ray.setFromCamera({ x: x/480-1, y: 1-y/280 }, camera);
+      ray.setFromCamera({ x: 2*x/W-1, y: 1-2*y/H }, camera);
       return ray.intersectObjects(buildings.filter(b => b.visible))[0]?.object.parent.userData;
+    },
+    ground(x, y) {
+      ray.setFromCamera({ x: 2*x/W-1, y: 1-2*y/H }, camera);
+      const { origin, direction } = ray.ray;
+      const point = ray.ray.at(-origin.y / direction.y, new THREE.Vector3());
+      return { x: Math.round(point.x), y: Math.round(point.z) };
     },
     project(x, z, y) {
       const p = new THREE.Vector3(x, y, z).project(camera);
-      return [(1+p.x)*480, (1-p.y)*280];
+      return [(1+p.x)*W/2, (1-p.y)*H/2];
     },
     flagTop(team) {
       const { town, banner } = towns[team];
@@ -510,6 +721,7 @@ export function createBattlefield(canvas, colonies, buildingScale, sites, valley
     render(game, selected) {
       controls.hidden = !game.started;
       if (!game.started || !canvas.clientWidth) return;
+      if (ridges !== game.ridges) loadMap(game);
       const width = Math.min(1280, Math.round(canvas.clientWidth * window.devicePixelRatio));
       if (surface.width !== width) {
         renderer.setSize(width, Math.round(width*7/12), false);
@@ -517,7 +729,7 @@ export function createBattlefield(canvas, colonies, buildingScale, sites, valley
         previousView.identity();
       }
       if (zoom === 1) {
-        center.set(480, 22, 280);
+        center.set(W / 2, 22, H / 2);
         mapFocus = false;
       } else if (selected && !mapFocus) {
         const c = game.colonies.find(c => c.id === selected.id);

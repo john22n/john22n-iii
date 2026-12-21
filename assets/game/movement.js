@@ -1,30 +1,36 @@
-import { buildingScale, dist, gateOffset, plots, wallWidth } from "./rules.js";
+import { H, W, dist } from "./rules.js";
+
+export function updatePostPaths(game, post) {
+  const { x, y } = post;
+  const footprint = { left: x - 17, right: x + 17, top: y - 15, bottom: y + 15, postId: post.id };
+  for (const key of ['plots', 'troopPlots']) {
+    game[key] = post.hp ? [...game[key], footprint] : game[key].filter(p => p.postId !== post.id);
+  }
+}
 
 // Moves a unit toward a point and reports whether it is within reach.
 export function step(game, unit, x, y, speed, dt, reach = 3) {
-  // Units travel between the gates and the fields. Round the next corner
-  // whenever a wall separates the unit from its destination.
-  let detour = false;
-  for (const c of game.colonies) {
-    if (!c.alive) continue;
-    const left = c.x - wallWidth / 2, right = c.x + wallWidth / 2;
-    const top = c.y - 28 * buildingScale, bottom = c.y + gateOffset;
-    if (Math.max(unit.x, x) <= left || Math.min(unit.x, x) >= right ||
-        Math.max(unit.y, y) <= top || Math.min(unit.y, y) >= bottom) continue;
-    const sideX = unit.x <= left ? left : unit.x >= right ? right : null;
-    const sideY = unit.y <= top ? top : unit.y >= bottom ? bottom : null;
-    if (sideX !== null && (sideY === null || y <= top || y >= bottom)) {
-      x = sideX;
-      y = y <= top || (y < bottom && unit.y + y < top + bottom) ? top : bottom;
-    } else {
-      x = x <= left || (x < right && unit.x + x < 2 * c.x) ? left : right;
-      y = sideY;
-    }
-    detour = true;
+  if (dist(unit, { x, y }) <= reach) return true;
+  const plots = game.troopPlots;
+  // A tower's center is blocked. Approach its near face, not its interior.
+  const target = plots.find(p => p.postId && x > p.left && x < p.right && y > p.top && y < p.bottom);
+  if (target) {
+    if (Math.abs(unit.x - x) > Math.abs(unit.y - y)) x = unit.x < x ? target.left : target.right;
+    else y = unit.y < y ? target.top : target.bottom;
     reach = 0;
-    break;
   }
-  return moveTo(unit, x, y, speed, dt, reach) && !detour;
+  return followRoute(plots, unit, x, y, speed, dt, reach);
+}
+
+function followRoute(plots, unit, x, y, speed, dt, reach) {
+  unit.path = planRoute(plots, unit, x, y);
+  unit.pathPlots = plots;
+  const next = unit.path.at(-1);
+  if (!next) return false;
+  const last = unit.path.length === 1;
+  if (!moveTo(unit.guide ?? unit, next.x, next.y, speed, dt, last ? reach : 0)) return false;
+  unit.path.pop();
+  return last;
 }
 
 export function moveTo(unit, x, y, speed, dt, reach) {
@@ -59,17 +65,25 @@ export function clearPath(obstacles, a, b) {
   });
 }
 
-function workerRoute(start, goal) {
-  if (clearPath(plots, start, goal)) return [goal];
-  // Distant harvests can cross another town's walls and upgrade plots.
-  const pending = plots.flatMap(({ left, right, top, bottom }) =>
-    [left, right].flatMap(x => [top, bottom].map(y => ({ x, y, cost: Infinity }))));
+function route(obstacles, start, goal) {
+  // A newly placed tower can cover a passing unit. Exit through the closest
+  // edge before following the rest of the route around the structure.
+  const tower = obstacles.find(p => p.postId && start.x > p.left && start.x < p.right && start.y > p.top && start.y < p.bottom);
+  if (tower) {
+    const exit = [{ x: tower.left, y: start.y }, { x: tower.right, y: start.y },
+      { x: start.x, y: tower.top }, { x: start.x, y: tower.bottom }]
+      .sort((a, b) => dist(a, start) - dist(b, start))[0];
+    return [...planRoute(obstacles, exit, goal.x, goal.y), exit];
+  }
+  const pending = obstacles.flatMap(({ left, right, top, bottom }) =>
+    [left, right].flatMap(x => [top, bottom].map(y => ({ x, y, cost: Infinity }))))
+    .filter(p => p.x >= 0 && p.x <= W && p.y >= 0 && p.y <= H);
   pending.push(goal);
   let current = { x: start.x, y: start.y, cost: 0 };
   while (current !== goal) {
     for (const next of pending) {
       const cost = current.cost + dist(current, next);
-      if (cost < next.cost && clearPath(plots, current, next)) {
+      if (cost < next.cost && clearPath(obstacles, current, next)) {
         next.cost = cost;
         next.previous = current;
       }
@@ -82,24 +96,34 @@ function workerRoute(start, goal) {
   return path;
 }
 
-export function walk(v, x, y, dt, speed = 55) {
+// Replacing the footprint list invalidates cached detours and ongoing trips.
+const detours = new WeakMap();
+export function planRoute(plots, v, x, y) {
+  if (v.pathPlots === plots && v.path?.length && v.path[0].x === x && v.path[0].y === y) return v.path;
+  const start = v.guide ?? v;
+  if (clearPath(plots, start, { x, y })) return [{ x, y }];
+  if (!detours.has(plots)) detours.set(plots, new Map());
+  const cache = detours.get(plots);
+  const key = `${start.x},${start.y}:${x},${y}`;
+  if (!cache.has(key)) {
+    if (cache.size >= 4096) cache.clear();
+    cache.set(key, route(plots, start, { x, y, cost: Infinity }));
+  }
+  return cache.get(key).slice();
+}
+
+export function walk({ plots }, v, x, y, dt, speed = 55) {
   // Keep progress along the route independent of sidesteps in a crowd.
   const guide = v.guide;
-  if (v.path?.[0]?.x !== x || v.path[0].y !== y) {
-    v.path = workerRoute(guide, { x, y, cost: Infinity });
-  }
-  const next = v.path.at(-1);
-  const reached = moveTo(guide, next.x, next.y, speed, dt, 0);
+  const reached = followRoute(plots, v, x, y, speed, dt, 0);
   v.left = guide.left;
   v.stride = guide.stride;
-  if (!reached) return false;
-  v.path.pop();
-  return !v.path.length;
+  return reached;
 }
 
 const workerSpace = 15;
 
-function sidestep(v, dx, dy) {
+function sidestep(plots, v, dx, dy) {
   const x = v.x + dx, y = v.y + dy;
   if (Math.hypot(x - v.guide.x, y - v.guide.y) > 24) return;
   if (clearPath(plots, v, { x, y }) && clearPath(plots, v.guide, { x, y })) {
@@ -109,6 +133,7 @@ function sidestep(v, dx, dy) {
 }
 
 export function spaceVillagers(game, dt) {
+  const { plots } = game;
   const workers = game.colonies.flatMap(c => c.villagers.filter(v => v.hp > 0 && v.state !== "sheltered"));
   for (const v of workers) {
     const dx = v.guide.x - v.x, dy = v.guide.y - v.y;
@@ -136,8 +161,8 @@ export function spaceVillagers(game, dt) {
         // A head-on pair needs a sideways component to pass, even on a straight road.
         const closing = (a.dx - b.dx) * nx + (a.dy - b.dy) * ny < 0;
         const turn = !pass && closing ? 35 * dt : 0;
-        sidestep(a, nx * push - ny * turn, ny * push + nx * turn);
-        sidestep(b, -nx * push + ny * turn, -ny * push - nx * turn);
+        sidestep(plots, a, nx * push - ny * turn, ny * push + nx * turn);
+        sidestep(plots, b, -nx * push + ny * turn, -ny * push - nx * turn);
       }
     }
     if (!crowded) break;

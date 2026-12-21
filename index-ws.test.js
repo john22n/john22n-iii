@@ -13,6 +13,13 @@ const { db, server, wss } = require('./index-ws');
 let baseUrl;
 const basicAdminHeader = `Basic ${Buffer.from('admin:test-admin-key').toString('base64')}`;
 
+test('spectator endpoint rejects arbitrary prompts before loading the model', async () => {
+  const response = await fetch(`${baseUrl}/api/spectator/move`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: 'hello' }),
+  });
+  assert.equal(response.status, 400);
+});
+
 before(async () => {
   await new Promise((resolve, reject) => {
     server.once('error', reject);

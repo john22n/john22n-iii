@@ -76,6 +76,12 @@ app.use((req, res, next) => {
   res.setHeader('Permissions-Policy', 'camera=(), geolocation=(), microphone=()');
   next();
 });
+// A long battle must not consume the visitor's rate limit for the rest of the site.
+app.post('/api/spectator/move', rateLimit({ windowMs: 60000, limit: 20 }),
+  express.json({ limit: '4kb' }), async (req, res) => {
+    const { spectatorMove } = await import('./arena/spectator.mjs');
+    return spectatorMove(req, res);
+  });
 app.use(rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 300,

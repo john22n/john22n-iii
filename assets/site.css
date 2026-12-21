@@ -249,6 +249,8 @@ dd { margin: 0.2rem 0 1rem; font-size: 0.94rem; }
 .game-title { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; }
 .game-title { padding: 0.75rem 0; font: 0.85rem var(--mono); }
 .game-title h2 { margin-right: auto; font: 1.55rem Georgia, serif; }
+.game-title [data-action="sound"] svg { vertical-align: middle; }
+.game-title [aria-pressed="true"] .mute, .game-title [aria-pressed="false"] .waves { display: none; }
 [data-screen="table"] .game-title h2 { font-size: clamp(1.25rem, 2.4vw, 2.25rem); }
 [data-screen="table"] .game-title h2::after { content: 'I  /  The alpine valley'; display: block; color: #edb76c; font: 0.7rem/1.8 var(--mono); text-transform: uppercase; letter-spacing: 0.15em; }
 .battlefield { min-width: 0; align-self: center; container-type: inline-size; }
@@ -309,14 +311,68 @@ dd { margin: 0.2rem 0 1rem; font-size: 0.94rem; }
   .stock b { font-size: 0.9rem; }
 }
 .game-picks { display: grid; gap: 0.65rem; grid-template-columns: repeat(auto-fit, minmax(205px, 1fr)); }
+/* War council */
+.council:not([hidden]) {
+  display: grid;
+  align-content: center;
+  gap: .8rem;
+  background: linear-gradient(155deg, #343b31, #19221e 75%);
+  border: 1px solid #b49763;
+  outline: 1px solid #b4976350;
+  outline-offset: -5px;
+  padding: 1.1rem;
+  color: #fff1d4;
+}
+.council header { display: flex; align-items: center; gap: .7rem; }
+.council header::before { content: ''; width: 3.4rem; aspect-ratio: 1; background: url('settlements.webp') var(--castle) 0 / 300% auto no-repeat; }
+.council h3 { font: 1.35rem Georgia, serif; letter-spacing: -.02em; }
+.council small { color: #efce8d; font: .7rem var(--mono); text-transform: uppercase; letter-spacing: .1em; }
+.council p { color: #e1d7c1; margin: .3rem 0; font: .84rem/1.4 'DM Sans', sans-serif; }
+.council > div { border-top: 1px solid #efce8d42; padding-top: .65rem; }
+.council .responses, [data-priorities], .jobs { display: flex; gap: .35rem; margin-top: .5rem; }
+.council .responses button[hidden] { display: none; }
+.council .recommendation { min-height: 8.5rem; }
+.jobs { display: grid; grid-template-columns: repeat(2, 1fr); }
+.jobs button { display: flex; align-items: center; justify-content: space-between; }
+.jobs b { border: 1px solid currentColor; border-radius: 2rem; font: .68rem var(--mono); padding: .12rem .38rem; }
+#skirmish .council button { font-size: .82rem; min-height: 2.4rem; padding: .4rem; }
+#skirmish .council [aria-pressed=true] { background: #214b3d; border-color: #8eddbf; color: #c9ffe6; }
+#skirmish .council [data-approve] { flex: 1; background: #f6d495; color: #271e11; font-weight: 600; }
+.council [data-another] { white-space: nowrap; }
+[data-priorities] button { flex: 1; }
+.council output { color: #a4e5c5; font: .76rem var(--mono); min-height: 1rem; }
+@media (min-width: 980px) {
+  [data-screen="table"] .game-board:has(.council:not([hidden])) {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) 326px;
+    column-gap: 1rem;
+    max-width: clamp(980px, 160svh, 1410px);
+  }
+  .game-board:has(.council:not([hidden])) > * { grid-column: 1 / -1; }
+  .game-board:has(.council:not([hidden])) .battlefield { grid-column: 1; }
+  .game-board .council:not([hidden]) { grid-column: 2; }
+}
+@media (max-width: 979px) {
+  .council:not([hidden]) { margin-top: .6rem; padding: .85rem; gap: .6rem; }
+  .council header::before { width: 2.5rem; }
+  .council header div { display: flex; align-items: baseline; flex-wrap: wrap; gap: .5rem; }
+  .council h3 { font-size: 1.17rem; }
+  #skirmish .council button { min-height: 44px; }
+}
 .orders:not([hidden]) { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.45rem; }
 .orders > :not(button) { align-self: center; }
 .orders [data-stat="queue"] { grid-column: 2 / -1; }
+.muster { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 2fr 1fr; align-items: center; gap: .65rem; color: #e1c596; }
+.muster select, [data-post], [data-perspective] { font: inherit; font-size: .85rem; min-width: 0; color: #ffebbc; border: 1px solid #806944; border-radius: 4px; padding: .5rem; background: #302a21; }
+.muster select:focus-visible, [data-perspective]:focus-visible { outline: 2px solid #ffdc90; }
+.decisions[hidden], .win-chance[hidden] { display: none; }
+.post-crew:not([hidden]) { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1.5fr 1fr 1fr; gap: .45rem; align-items: center; color: #e1c596; }
 [data-alliance] { padding: .55rem; margin-bottom: .6rem; color: #b1edcb; background: #20342a; border: 1px solid #587b62; font-size: .9rem; }
 [data-attack] { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
-[data-target] { display: grid; grid-template-columns: 1fr auto; gap: .45rem; background: #ffffff09; border-left: 4px solid var(--team-color); padding: .55rem; text-align: left; }
+[data-target] { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: .45rem; background: #ffffff09; border-left: 4px solid var(--team-color); padding: .55rem; text-align: left; }
+[data-target] select { grid-column: span 2; min-width: 0; width: 100%; color: #f4dfba; background: #241f18; border: 1px solid #806747; padding: .35rem; font: inherit; font-size: .86rem; }
 [data-target] strong { grid-column: 1 / -1; font: 1rem Georgia, serif; }
-.game-board [data-order] { color: #b1edcb; border-color: #587b62; background: #20342a; }
+.game-board [data-order]:where(:not([data-order="attack"], [data-order="focus"])) { color: #b1edcb; border-color: #587b62; background: #20342a; }
 .game-board [data-order="betray"] { color: #ffcab4; border-color: #af6848; background: #49291f; }
 .game-picks div.colony-choice {
   text-align: left;
@@ -424,6 +480,12 @@ footer { flex-wrap: wrap; font-size: 0.85rem; padding: 1.2rem var(--gutter); }
   .win-chance { font-size: .62rem; flex-wrap: wrap; }
   .win-chance strong { font-size: .8rem; }
   .orders:not([hidden]) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .muster { grid-template-columns: 1fr 1fr; }
+  .muster small:not([data-stat="duty"]) { grid-row: 2; grid-column: 1 / -1; }
+  [data-screen="table"] .game-title { gap: .5rem .3rem; }
+  [data-screen="table"] .game-title :is(button, select) { font-size: .75rem; padding-inline: .4rem; }
+  [data-perspective] { flex: 1 1 4rem; max-width: 36%; }
+  .post-crew:not([hidden]) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   [data-attack] { grid-template-columns: 1fr; }
   .orders [data-stat="objective"] { text-align: left; }
   .orders h3 { font-size: 1.1rem; }

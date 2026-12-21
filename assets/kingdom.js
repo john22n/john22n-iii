@@ -1,4 +1,7 @@
 import * as THREE from '../three/three.module.min.js';
+import { H, W, deckHalf } from './game/rules.js';
+
+export const terrainBounds = { left: -115, right: W + 115, top: -235, bottom: H + 195 };
 
 const cube = new THREE.BoxGeometry();
 const rock = new THREE.DodecahedronGeometry(0.5);
@@ -292,21 +295,73 @@ export function resources(sites) {
   return layers;
 }
 
-export function landscape(colonies, scale, sites, valley) {
+function waterways(add, box, random, rivers, bridges) {
+  for (const r of rivers) {
+    const across = r.right - r.left > r.bottom - r.top;
+    const length = across ? r.right - r.left : r.bottom - r.top;
+    const center = across ? (r.top + r.bottom) / 2 : (r.left + r.right) / 2;
+    const start = across ? r.left : r.top;
+    // Extend the water beyond the map edges, but stop branches at the junction.
+    const before = start ? 0 : across ? 120 : 72;
+    const after = across ? (r.right === W ? 120 : 0) : (r.bottom === H ? 200 : 0);
+    for (let i = -before; i < length + after; i += 8) {
+      const along = start + i;
+      const taper = across ? 1 : Math.min(1, (i + 80) / 80);
+      const bend = 3 * Math.sin(i / 35) + 2 * Math.sin(i / 17) + (1 - taper) * 30;
+      const strip = (color, offset, height, width) => {
+        width *= taper;
+        if (across) box(color, along, height, center + offset, 8.1, .35, width);
+        else box(color, center + offset, height, along, width, .35, 8.1);
+      };
+      strip(0x44969a, bend, .24, 38);
+      strip(0x20657a, bend * .8, .48, 27 + random() * 4);
+      strip(0x194e68, bend, .72, 14 + random() * 7);
+      for (const side of [-1, 1]) {
+        const bank = center + bend + side * (19 + random() * 3) * taper;
+        const x = across ? along : bank, z = across ? bank : along;
+        if (rivers.some(other => other !== r && x > other.left && x < other.right && z > other.top && z < other.bottom)) continue;
+        if (bridges.some(b => Math.abs(b.x - x) < 28 && Math.abs(b.y - z) < 28)) continue;
+        add(rock, random() < .45 ? 0x8a8a66 : 0x686347, x, .3, z, 9 + random()*8, 3 + random()*6, 8 + random()*7);
+        if (random() < .3) add(spire, 0x879438, x, 4, z, 6, 12, 6);
+      }
+    }
+  }
+  for (const { x, y, horizontal } of bridges) {
+    function timber(color, along, up, side, length, height, width) {
+      if (horizontal) box(color, x + along, up, y + side, length, height, width);
+      else box(color, x + side, up, y + along, width, height, length);
+    }
+    timber(dark, 0, 1, 0, 66, 1, 42);
+    for (let i = -6; i <= 6; i++) timber(i % 2 ? 0xbf8245 : 0xe3a55c, i*5, 2, 0, 4.6, 1.3, 40);
+    for (const side of [-1, 1]) {
+      const edge = side * (deckHalf + 4);
+      timber(oak, 0, 9, edge, 65, 3, 3);
+      for (const end of [-28, 0, 28]) {
+        timber(0x56351f, end, 7, edge, 5, 15, 5);
+        timber(0xffce78, end, 15, edge, 5, 2, 5);
+      }
+    }
+  }
+}
+
+export function landscape(colonies, scale, { deposits: sites, ridges, rivers, bridges }, valley) {
   const random = THREE.MathUtils.seededRandom;
   random(732);
   const pick = colors => colors[Math.floor(random() * colors.length)];
   const terrain = model((add, box) => {
-    for (const [x,z] of [[85,380], [218,440], [765,405], [890,345], [425,165], [558,178]]) {
+    for (const [x,z] of ridges) {
       add(rock, 0x658744, x, -7, z, 106, 19, 77);
       for (let i = 0; i < 7; i++) {
         add(rock, pick([0x898574, 0xb2aa8d]), x + random()*76 - 38, 4, z + 21, 18, 16, 15);
       }
     }
-    for (const [x,z] of [[175,327], [302,315], [405,376], [581,347], [735,310], [872,460], [193,506]]) {
+    waterways(add, box, random, rivers, bridges);
+    const bank = (rivers[1].top + rivers[1].bottom) / 2;
+    for (const [x,z] of [[190,bank-56], [342,bank+49], [510,bank+54], [681,bank+59], [915,bank+58], [1090,580], [220,620]]) {
       const petals = pick([0xff9a54, 0xffecac, 0xc2adff]);
       for (let i = 0; i < 32; i++) {
         const px = x + random()*75 - 38, pz = z + random()*44 - 22;
+        if (rivers.some(r => px > r.left - 6 && px < r.right + 6 && pz > r.top - 6 && pz < r.bottom + 6)) continue;
         add(spire, 0x466e32, px, 3, pz, 4, 8, 4);
         if (i % 2) add(rock, petals, px, 7, pz, 4, 3, 4);
       }
@@ -333,8 +388,8 @@ export function landscape(colonies, scale, sites, valley) {
   const map = new THREE.Texture(valley);
   map.colorSpace = THREE.SRGBColorSpace;
   map.needsUpdate = true;
-  const columns = [[-92,0], [0,.12], [170,.195], [790,.80], [960,.89], [1052,1]];
-  const rows = [[-190,0], [0,.18], [185,.33], [455,.765], [560,.84], [710,1]];
+  const columns = [[terrainBounds.left,0], [0,.12], [colonies[0].x,.195], [colonies[1].x,.80], [W,.89], [terrainBounds.right,1]];
+  const rows = [[terrainBounds.top,0], [0,.18], [colonies[0].y + 55,.33], [colonies[2].y + 35,.765], [H,.84], [terrainBounds.bottom,1]];
   const field = new THREE.PlaneGeometry(1, 1, columns.length - 1, rows.length - 1);
   rows.forEach(([z, v], j) => columns.forEach(([x, u], i) => {
     const index = j * columns.length + i;
