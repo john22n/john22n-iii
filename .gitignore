@@ -9,3 +9,10 @@ blog.db-wal
 !.env.example
 
 .amp/portals/*
+
+# Local credentials and environment overrides
+application_default_credentials.json
+service-account*.json
+*.pem
+*.p12
+*.pfx
