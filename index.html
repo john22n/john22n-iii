@@ -114,6 +114,7 @@
             <p>I loved playing <em>Age of Empires</em> as a kid. I built Age of Experience to show my creative side and put my AI skills to work. Each town represents a place I’ve worked, and I gave AI agents the tools to play against each other.</p>
             <div data-chapters></div>
             <button type="button" data-play disabled>Play skirmish &nbsp; →</button>
+            <button type="button" data-arena disabled>AI arena &nbsp; →</button>
           </div>
           <div class="game-title">
             <h2>Age of Experience</h2>
@@ -131,6 +132,7 @@
             <button type="button" data-action="speed">Speed 1×</button>
             <button type="button" data-exit>Field guide</button>
           </div>
+          <div class="invites" role="group" aria-label="Private agent invitations"></div>
           <div class="battlefield">
             <div class="stock" role="group" aria-label="Starting supplies">
               <span class="food">Food <b data-stat="food"></b></span>
@@ -183,7 +185,8 @@
               <h2>Age of Experience</h2>
             </div>
             <div data-overlay></div>
-            <button type="button" data-watch>▶ &nbsp; Watch AI battle · All three villages</button>
+            <button type="button" data-watch>▶ &nbsp; Watch AI battle</button>
+            <button type="button" data-arena>Customize AI arena</button>
             <button type="button" data-back>← Back to field guide</button>
             <div data-alliance role="status" hidden></div>
             <div class="orders" hidden>
@@ -241,7 +244,7 @@
               <span>Example &nbsp; / &nbsp; JPMorgan attacks Koxa</span>
               <code>{"colony":"jpm", "action":"attack", "target":"koxa"}</code>
             </div>
-            <p><strong>Watch AI battle</strong> runs the same three commanders in your tab. Each has private scouting reports and a memory of its last five orders. They share one Qwen model on my server and use their own tactical plans while it’s busy or offline.</p>
+            <p><strong>Watch AI battle</strong> starts a quick match. In the <strong>AI arena</strong>, you pick who leads each village. Watch the whole valley or switch to one commander’s scouting report. Each agent remembers its last five orders and uses its own plan between model decisions.</p>
           </section>
         </div>
       </section>

@@ -5,6 +5,8 @@ import { orderLabel } from './orders.js';
 // scouting report can trigger them, never the spectator's full map.
 const skills = {
   jpm(team, rivals, options) {
+    const recall = orderLabel(options, 'recall', o => !o.units);
+    if (team.defending && recall) return ['Rally the retainers', recall];
     const repair = orderLabel(options, 'repair');
     if (repair && !team.repairing) return ['Gate engineers', repair];
     if (team.defending || team.raidTarget) return;
@@ -20,6 +22,10 @@ const skills = {
     if (team.defending) return;
     const breach = orderLabel(options, 'attack', o => rivals.some(c => c.id === o.target && c.inSight && c.gateHp === 0));
     if (breach && team.guards >= 2) return ['Breach charge', breach];
+    const push = orderLabel(options, 'attack', o => rivals.some(c => c.id === o.target && c.inSight && c.gateHp > 0 && c.gateHp <= 90)
+      && team.troops.some(s => s.type === 'siege' && o.units?.includes(s.id))
+      && team.troops.filter(s => s.type !== 'siege' && s.mode === 'guard' && o.units?.includes(s.id)).length >= 2);
+    if (push) return ['Press the siege', push];
     const ram = orderLabel(options, 'soldier', o => o.type === 'siege');
     if (team.guards >= 2 && !team.troops.some(s => s.type === 'siege') && ram) {
       return ['Escorted ram', ram];
@@ -28,6 +34,9 @@ const skills = {
   bbs(team, rivals, options) {
     const volley = orderLabel(options, 'tower');
     if (volley) return ['Concentrated volley', volley];
+    const retreat = orderLabel(options, 'recall', o => o.units?.length && o.units.every(id =>
+      team.troops.some(s => s.id === id && s.hp < s.maxHp / 2)));
+    if (retreat) return ['Fighting withdrawal', retreat];
     const reinforce = orderLabel(options, 'garrison', o => team.posts.some(p => p.id === o.postId &&
       rivals.some(c => c.troops.some(s => Math.hypot(s.x - p.x, s.y - p.y) <= p.range))));
     if (reinforce && team.workers.filter(v => v.order === 'auto' && !v.workSite).length > 2) return ['Muster militia', reinforce];
@@ -36,6 +45,11 @@ const skills = {
     if (raid) return ['Flanking raid', raid];
   },
 };
+
+export function leaderSkill(team, rivals, options) {
+  const [skill, move] = skills[team.id](team, rivals, options) ?? [];
+  if (skill) return { skill, move, order: options.get(move), choice: 'skill' };
+}
 
 export function createCommander(id, orders, decide) {
   let saving = false;
@@ -54,8 +68,8 @@ export function createCommander(id, orders, decide) {
         for (const [label, order] of options) if (order.action === 'allocate') options.delete(label);
       }
       if (!options.size) return;
-      const [skill, preferred] = skills[id](team, rivals, options) ?? [];
-      if (skill) return { move: preferred, order: options.get(preferred), choice: 'skill', skill };
+      const preferred = leaderSkill(team, rivals, options);
+      if (preferred) return preferred;
       const choices = [...options.keys()];
       if (choices.length === 1) return { move: choices[0], order: options.get(choices[0]), choice: 'forced' };
       const move = await decide(state, team, choices, history.join(', '), rivals, options);

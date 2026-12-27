@@ -8,7 +8,7 @@ import { observe, perspective, visible } from "./vision.js";
 import { workforce } from "./workforce.js";
 import { MINE, defensiveMine, mineSite, updateMines } from "./mines.js";
 
-export function createMatch({ player, controller = "computer", random = Math.random, previousLayout, reducedMotion = { matches: false }, onDecision, onLog, onSound } = {}) {
+export function createMatch({ player, controller = "computer", lineup, random = Math.random, previousLayout, reducedMotion = { matches: false }, onDecision, onLog, onSound } = {}) {
   const rand = (min, max) => min + random() * (max - min);
   const game = {
     ...createMap(random, previousLayout),
@@ -36,7 +36,7 @@ export function createMatch({ player, controller = "computer", random = Math.ran
       hp: TC_HP,
       gateHp: defenses[0].maxGateHp,
       alive: true,
-      ai: controller === "computer" && base.id !== player,
+      ai: controller === "spectator" ? lineup?.[base.id] === "Built-in" : controller === "computer" && base.id !== player,
       ally: null,
       truce: null,
       nextOffer: 0,

@@ -122,7 +122,8 @@ dd { margin: 0.2rem 0 1rem; font-size: 0.94rem; }
 #skirmish { border-top: var(--rule); }
 #skirmish:focus { outline: none; }
 [data-screen]:not([data-screen="guide"]) :is(.field-guide, .agent-guide),
-[data-screen]:not([data-screen="banners"]) :is(.banner-title, [data-back], [data-watch]),
+[data-screen]:not([data-screen="banners"]) :is(.banner-title, [data-back], [data-watch], .game-panel [data-arena]),
+.game-panel:has(.arena-seats) :is([data-watch], [data-arena]),
 [data-screen="guide"] :is(.game-panel, .stock, .game-title > :not(h2), ol),
 [data-screen="banners"] :is(.game-title, .battlefield, [data-info], ol) { display: none; }
 
@@ -161,8 +162,9 @@ dd { margin: 0.2rem 0 1rem; font-size: 0.94rem; }
 [data-chapters] button:is(:hover, [aria-pressed="true"]) { background: #e6eadf; }
 [data-chapters] small { grid-column: 2; font: 0.84rem "DM Sans", sans-serif; }
 [data-chapters] small:first-child { color: var(--muted); font: 0.75rem var(--mono); }
-.field-guide [data-play] { margin-top: 1rem; padding: 0.75rem 1.25rem; }
-.field-guide [data-play]:hover { background: var(--ink); }
+.field-guide :is([data-play], [data-arena]) { margin-top: 1rem; padding: 0.75rem 1.1rem; }
+.field-guide [data-arena] { background: transparent; color: var(--accent); border: 1px solid; }
+.field-guide :is([data-play], [data-arena]):hover { background: var(--ink); color: white; }
 [data-screen="guide"] .game-title { border-top: 2px solid; padding: 0.9rem 0; }
 [data-screen="guide"] .game-title h2 { font: 500 0.82rem var(--mono); text-transform: uppercase; letter-spacing: 0.12em; }
 [data-screen="guide"] .game-title h2::before { content: 'Fig. 01  /  '; color: #9d5331; }
@@ -216,8 +218,19 @@ dd { margin: 0.2rem 0 1rem; font-size: 0.94rem; }
 [data-banner] .drawback { color: #ffc2a8; }
 [data-banner] span { font: 500 0.88rem "DM Sans", sans-serif; border-top: 1px solid #ffdc9740; padding-top: 0.8rem; margin-top: 0.5rem; width: 80%; }
 [data-screen="banners"] .colony-choice:is(:hover, :focus-visible) { box-shadow: 0 0 28px #ffdf9350; outline-color: #ffdf93; }
-.game-board [data-watch] { margin-top: 1.5rem; color: #ffdfa4; border: 1px solid #c6a468; background: #141b26; }
-.game-board [data-watch]:is(:hover, :focus-visible) { background: #ffdfa4; color: #141b26; }
+.game-panel :is([data-watch], [data-arena]) { margin-top: 1.5rem; color: #ffdfa4; border: 1px solid #c6a468; background: #141b26; }
+.game-panel :is([data-watch], [data-arena]):is(:hover, :focus-visible) { background: #ffdfa4; color: #141b26; }
+.arena-seats label { min-width: 0; }
+.arena-seats select { width: 88%; min-width: 0; margin-top: .35rem; padding: .65rem; font: 500 1rem "DM Sans", sans-serif; color: #ffebbc; background: #141b26; border: 1px solid #c6a468; border-radius: 3px; }
+.arena-seats select:focus-visible { outline: 2px solid #ffdfa4; outline-offset: 3px; }
+.arena-seats + p { max-width: 58ch; margin: 1.25rem auto; color: #eee2cd; font-size: .92rem; }
+.game-board .arena-seats ~ button { background: #ffdfa4; color: #241f18; padding: .8rem 1.6rem; }
+.game-board .arena-seats ~ button:hover { background: #fff4d7; }
+.seat-model { grid-column: 2; color: #90d5c8; font: 500 .78rem/1.5 var(--mono); overflow-wrap: anywhere; }
+.seat-model + small { grid-column: 2; }
+.invites:empty { display: none; }
+.invites:not(:empty) { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .65rem; margin-bottom: .75rem; background: #332d23; border-left: 3px solid #e9bc73; }
+.invites:not(:empty)::before { content: 'Private agent access'; color: #ffdfa4; font: .82rem var(--mono); margin-right: auto; }
 .game-board [data-back] { margin-top: 1.5rem; color: #ffdfa4; background: none; border: none; }
 [data-back]:hover { text-decoration: underline; }
 
@@ -497,6 +510,8 @@ footer { flex-wrap: wrap; font-size: 0.85rem; padding: 1.2rem var(--gutter); }
   [data-banner] span { display: none; }
   .banner-title .eyebrow { font-size: 0.6rem; }
   [data-screen="banners"] [data-overlay] p:nth-child(2) { margin: 0.5rem auto 1rem; font-size: 0.88rem; }
-  .game-board :is([data-watch], [data-back]) { margin-top: 0.75rem; padding-inline: 0.55rem; font-size: 0.85rem; }
+  .game-panel :is([data-watch], [data-arena], [data-back]) { margin-top: 0.75rem; padding-inline: 0.55rem; font-size: 0.85rem; }
+  .arena-seats select { width: 100%; }
+  .seat-model { font-size: .69rem; }
   .hero-actions { gap: 0.5rem; }
 }

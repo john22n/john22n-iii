@@ -3,6 +3,7 @@ arena/*
 !arena/package*.json
 !arena/model.mjs
 !arena/spectator.mjs
+!arena/relay.cjs
 .amp
 *.gguf
 .git

@@ -82,7 +82,7 @@ export const ready = (async () => {
     if (!watching || inSight(watching, point)) sound.play(cue, point.x);
   }
   let previousLayout;
-  function reset(player, controller) {
+  function reset(player, controller, lineup) {
     sound.reset();
     advisor.hidden = !player;
     delegated.clear();
@@ -92,8 +92,9 @@ export const ready = (async () => {
       button.setAttribute("aria-pressed", false);
       button.querySelector("b").textContent = "You";
     }
-    spectator?.pause();
+    spectator?.close();
     spectator = null;
+    $(".invites").replaceChildren();
     lens.value = "";
     lens.hidden = player !== null;
     unitPicker.replaceChildren();
@@ -105,9 +106,9 @@ export const ready = (async () => {
     canvas.style.cursor = "";
     checkpoint();
     tracking = null;
-    match = createMatch({ player, controller, previousLayout, reducedMotion, onDecision: decision, onLog: renderLog, onSound });
+    match = createMatch({ player, controller, lineup, previousLayout, reducedMotion, onDecision: decision, onLog: renderLog, onSound });
     game = match.game;
-    if (controller === "spectator") spectator = createSpectator(match);
+    if (controller === "spectator") spectator = createSpectator(match, fetch, lineup);
     if (game.started) previousLayout = game.layout;
   }
 
@@ -189,6 +190,59 @@ export const ready = (async () => {
 
   $("[data-play]").addEventListener("click", showPicker);
   $("[data-watch]").addEventListener("click", () => start(null, "spectator"));
+  const lineup = {};
+  for (const button of root.querySelectorAll("[data-arena]")) button.addEventListener("click", showArena);
+
+  async function showArena() {
+    if (game.over) reset();
+    screen("banners");
+    showOverlay("AI arena", "Pick a controller for each village, then watch the battle live.", []);
+    const picks = overlay.querySelector(".game-picks");
+    picks.classList.add("arena-seats");
+    const note = document.createElement("p");
+    note.setAttribute("role", "status");
+    note.textContent = "Checking available models…";
+    const launch = document.createElement("button");
+    launch.type = "button";
+    launch.textContent = "▶  Start live battle";
+    launch.disabled = true;
+    launch.addEventListener("click", () => start(null, "spectator", lineup));
+    overlay.append(note, launch);
+    let models = [];
+    try {
+      const response = await fetch("/api/spectator/models", { signal: AbortSignal.timeout(4000) });
+      if (response.ok) models = await response.json();
+    } catch { /* Both local controllers work offline. */ }
+    if (!picks.isConnected) return;
+    const options = [...models, "Planner", "Built-in"];
+    function describe() {
+      note.textContent = Object.values(lineup).includes("External agent")
+        ? "After launch, copy each private invite to its agent. The clock waits for every agent’s first order."
+        : models.length ? "Built-in runs the village AI. Planner uses tactical skills and steps in when a model is busy."
+          : "No models available. Planner uses tactical skills. Built-in runs the village AI.";
+    }
+    COLONIES.forEach((team, i) => {
+      const seat = document.createElement("label");
+      seat.className = "colony-choice";
+      seat.dataset.banner = team.banner;
+      seat.style.setProperty("--team-color", team.color);
+      seat.style.setProperty("--castle", `${i * 50}%`);
+      const select = document.createElement("select");
+      select.setAttribute("aria-label", `Controller for ${team.name}`);
+      for (const name of options) select.add(new Option(name, name));
+      select.add(new Option("External agent", "External agent"));
+      if (lineup[team.id] !== "External agent" && !options.includes(lineup[team.id])) lineup[team.id] = options[i % options.length];
+      select.value = lineup[team.id];
+      select.addEventListener("change", () => {
+        lineup[team.id] = select.value;
+        describe();
+      });
+      seat.append(team.name, select);
+      picks.append(seat);
+    });
+    describe();
+    launch.disabled = false;
+  }
   $("[data-back]").addEventListener("click", () => screen("guide"));
   $("[data-exit]").addEventListener("click", () => {
     if (running() && !window.confirm("End this match and return to the field guide?")) return;
@@ -277,7 +331,8 @@ export const ready = (async () => {
   }
 
   function finish() {
-    spectator?.pause();
+    spectator?.close();
+    $(".invites").replaceChildren();
     advisor.hidden = true;
     sound.finish();
     const current = game.player;
@@ -286,7 +341,12 @@ export const ready = (async () => {
       tracking = null;
     }
     const pick = [{ label: "Choose a colony", onClick: showPicker }];
+    if (spectator) pick.unshift({ label: "New AI battle", onClick: showArena });
     if (!game.recap) return showOverlay("Stalemate", "The last soldiers have fallen and no colony can afford reinforcements.", pick);
+    if (spectator) {
+      const winner = colony(game.recap.winner);
+      return showOverlay(`${winner.name} wins · ${spectator.seats.get(winner.id).model}`, "", pick);
+    }
     if (!current) return showOverlay(game.recap.title, "", pick);
     const won = colony(current).alive;
     showOverlay(`${won ? "Victory" : "Defeat"} · ${game.recap.title}`, "", [
@@ -317,10 +377,10 @@ export const ready = (async () => {
   }
 
   const cameraHint = "Select a building and press + to zoom in, or tap the minimap to move.";
-  function start(playerId, controller = "computer") {
+  function start(playerId, controller = "computer", lineup) {
     prepareScene();
     renderer.reset();
-    reset(playerId, controller);
+    reset(playerId, controller, lineup);
     if (navigator.userActivation?.isActive) sound.unlock();
     decisions.replaceChildren();
     screen("table");
@@ -330,7 +390,32 @@ export const ready = (async () => {
     info.textContent = renderer.is3D ? cameraHint : "Select a town center or building to see what I worked on there.";
     if (!playerId) {
       showChoices(COLONIES.map(c => ({ label: c.name, detail: AGES[0], color: c.color })));
-      for (const card of overlay.querySelectorAll(".colony-choice")) {
+      for (const [i, card] of overlay.querySelectorAll(".colony-choice").entries()) {
+        if (spectator) {
+          const model = document.createElement("b");
+          model.className = "seat-model";
+          card.querySelector("small").before(model);
+          const team = COLONIES[i];
+          const remote = spectator.seats.get(team.id).remote;
+          if (remote) {
+            const copy = document.createElement("button");
+            copy.type = "button";
+            copy.disabled = true;
+            copy.dataset.invite = team.id;
+            const label = `Copy invite · ${team.name}`;
+            copy.textContent = label;
+            copy.addEventListener("click", async () => {
+              try {
+                await navigator.clipboard.writeText(remote.invitation);
+                copy.textContent = `Copied · ${team.name}`;
+                setTimeout(() => { copy.textContent = label; }, 2000);
+              } catch {
+                window.prompt("Copy this private agent invite", remote.invitation);
+              }
+            });
+            $(".invites").append(copy);
+          }
+        }
         const forecast = document.createElement("span");
         forecast.className = "win-chance";
         forecast.append("Win chance", document.createElement("strong"));
@@ -490,7 +575,7 @@ export const ready = (async () => {
     const watching = viewer();
     $(".decisions").hidden = !!game.player && !game.over;
     lens.hidden = !!game.player || !running();
-    feedStatus.textContent = game.over ? "Final" : `${spectator?.status ?? "Live"} · ${clock(game.t)}`;
+    feedStatus.textContent = game.over ? "Final" : spectator?.waiting ? "Waiting for agents" : `Live · ${clock(game.t)}`;
     const allies = game.colonies.filter(team => team.ally || team.truce);
     const alliance = $("[data-alliance]");
     alliance.hidden = !running() || !allies.length;
@@ -501,6 +586,16 @@ export const ready = (async () => {
     }
     if (running() && !game.player) {
       const chances = winChances(game.colonies);
+      overlay.querySelectorAll(".seat-model").forEach((row, i) => {
+        const team = game.colonies[i];
+        const { model, retry, moves, remote } = spectator.seats.get(team.id);
+        if (remote) $(`[data-invite="${team.id}"]`).disabled = !remote.invitation || !team.alive;
+        let detail = "";
+        if (team.alive && (!watching || watching === team) && !["Planner", "Built-in"].includes(model)) {
+          detail = remote?.status ?? (retry > performance.now() ? "Planner fallback" : `${moves} model order${moves === 1 ? "" : "s"}`);
+        }
+        row.textContent = detail ? `${model} · ${detail}` : model;
+      });
       overlay.querySelectorAll(".win-chance strong").forEach((value, i) => {
         value.parentElement.hidden = !!watching;
         const percent = `${chances[i]}%`;
@@ -530,7 +625,7 @@ export const ready = (async () => {
     setText("villagers", resources.villagers.length);
     setText("soldiers", resources.soldiers.length);
     setText("age", AGES[resources.age] + (resources.research ? " ↑" : ""));
-    setText("clock", !game.started ? "Skirmish" : game.over ? "Match ended" : clock(game.t));
+    setText("clock", !game.started ? "Skirmish" : game.over ? "Match ended" : spectator?.waiting ? "Awaiting agents" : clock(game.t));
     if (c) {
       setText("gate", c.gateHp ? `Gate · ${c.gateHp}/${defenses[c.age].maxGateHp} HP` : "Gate breached");
       const remaining = game.colonies.filter(team => hostile(c, team)).length;
@@ -709,7 +804,7 @@ export const ready = (async () => {
         tracking.activeMs += frameMs;
         if (tracking.activeMs - tracking.savedMs >= 30000) checkpoint();
       }
-      const elapsed = Math.min(0.25, frameMs / 1000);
+      const elapsed = spectator?.waiting ? 0 : Math.min(0.25, frameMs / 1000);
       lastFrame = now;
       // Keep movement steps short even when a frame takes longer to render.
       const steps = Math.ceil(elapsed / 0.05);
@@ -732,6 +827,7 @@ export const ready = (async () => {
   await renderer.ready;
   mapReady = true;
   $("[data-play]").disabled = false;
+  $("[data-arena]").disabled = false;
   explore(selected?.id ?? COLONIES[0].id);
   new ResizeObserver(() => draw()).observe(canvas);
 

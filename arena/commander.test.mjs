@@ -21,6 +21,22 @@ test('spectators start three agents with private scouting, skills and a shared m
   assert.deepEqual(orders, [['jpm', 'Estate growth'], ['koxa', 'Qwen'], ['bbs', 'Planner']]);
 });
 
+test('only the selected model receives orders in a mixed lineup', async () => {
+  const lineup = { jpm: 'Built-in', koxa: 'Planner', bbs: 'SmolLM2' };
+  const match = createMatch({ player: null, controller: 'spectator', lineup });
+  const reports = [];
+  const spectator = createSpectator(match, async (_, options) => {
+    const report = JSON.parse(options.body);
+    reports.push([report.id, report.model]);
+    return Response.json({ index: report.choices.indexOf('villager') });
+  }, lineup);
+  await spectator.update();
+  assert.deepEqual(reports, [['bbs', 'SmolLM2']]);
+  assert.equal(match.matchState().colonies[0].controller, 'computer');
+  assert.equal(spectator.seats.get('bbs').moves, 1);
+  assert.equal(spectator.seats.get('koxa').moves, 0);
+});
+
 test('spectator agents find a complementary swap and dispatch both wagons without built-in opponents', async () => {
   const match = createMatch({ player: null, controller: 'spectator' });
   const [home, neighbor] = match.game.colonies;
@@ -146,4 +162,25 @@ test('Henry only charges a confirmed breach and respects a truce', async () => {
   assert.deepEqual((await henry.plan(state)).order, { action: 'attack', target: 'jpm' });
   home.truce = rival.id;
   assert.equal((await henry.plan(state)).move, 'wait');
+});
+
+test('leader skills distinguish a home defense, an escorted siege and a wounded detachment', async () => {
+  const { matchState } = createMatch({ player: null, controller: 'agent' });
+  const orders = () => new Map([
+    ['return', { action: 'recall' }], ['heal', { action: 'recall', units: [1] }],
+    ['push', { action: 'attack', target: 'jpm', units: [1, 2, 3] }], ['wait', { action: 'wait' }],
+  ]);
+  for (const [id, move] of [['jpm', 'return'], ['koxa', 'push'], ['bbs', 'heal']]) {
+    const state = matchState(true, id);
+    const team = state.colonies.find(c => c.id === id);
+    team.troops = [1, 2, 3].map(id => ({ id, mode: 'guard', type: id === 3 ? 'siege' : 'infantry', hp: 25, maxHp: 50 }));
+    const leader = createCommander(id, orders, () => 'wait');
+    const rival = state.colonies[0];
+    if (id === 'koxa') Object.assign(rival, { inSight: true, gateHp: 91 });
+    assert.equal((await leader.plan(state)).move, 'wait');
+    if (id === 'jpm') team.defending = true;
+    if (id === 'koxa') rival.gateHp = 90;
+    if (id === 'bbs') team.troops[0].hp--;
+    assert.equal((await leader.plan(state)).move, move);
+  }
 });

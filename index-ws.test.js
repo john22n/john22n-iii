@@ -20,6 +20,35 @@ test('spectator endpoint rejects arbitrary prompts before loading the model', as
   assert.equal(response.status, 400);
 });
 
+test('external invitations isolate scouting and acknowledge one order at a time', async () => {
+  const url = `${baseUrl}/api/arena`;
+  const invite = () => fetch(`${url}/seats`, { method: 'POST' }).then(r => r.json());
+  const { host, agent } = await invite();
+  const other = await invite();
+  const call = (route, token, body, method = body ? 'POST' : 'GET') => fetch(`${url}/${route}`, {
+    method, headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const state = { viewpoint: 'bbs', seconds: 0 };
+  assert.equal((await call('host', agent, { state })).status, 401);
+  assert.equal((await call('agent', host)).status, 401);
+  await call('host', host, { state });
+  assert.equal((await (await call('agent', other.agent)).json()).state, undefined);
+  assert.deepEqual((await (await call('agent', agent)).json()).state, state);
+  for (const order of [{ action: 'claim' }, { action: 'attack', colony: 'jpm' }]) {
+    assert.equal((await call('agent', agent, order)).status, 400);
+  }
+  const order = { action: 'villager' };
+  const { id } = await (await call('agent', agent, order)).json();
+  assert.equal((await call('agent', agent, order)).status, 409);
+  assert.deepEqual((await (await call('host', host, { state })).json()).pending, { id, order });
+  const result = { id, ok: true };
+  await call('host', host, { state, result });
+  assert.deepEqual((await (await call('agent', agent)).json()).result, result);
+  await call('host', host, undefined, 'DELETE');
+  assert.equal((await call('agent', agent)).status, 401);
+});
+
 before(async () => {
   await new Promise((resolve, reject) => {
     server.once('error', reject);

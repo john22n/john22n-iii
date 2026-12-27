@@ -77,6 +77,7 @@ app.use((req, res, next) => {
   next();
 });
 // A long battle must not consume the visitor's rate limit for the rest of the site.
+app.use('/api/arena', require('./arena/relay.cjs'));
 app.post('/api/spectator/move', rateLimit({ windowMs: 60000, limit: 20 }),
   express.json({ limit: '4kb' }), async (req, res) => {
     const { spectatorMove } = await import('./arena/spectator.mjs');
@@ -90,6 +91,11 @@ app.use(rateLimit({
 }));
 
 app.use(express.json({ limit: '100kb' }));
+
+app.get('/api/spectator/models', async (req, res) => {
+  const { spectatorModels } = await import('./arena/spectator.mjs');
+  res.set('Cache-Control', 'no-store').json(spectatorModels);
+});
 
 // Relative imports share a release path, even when only a nested game module changes.
 const assetHash = crypto.createHash('sha256');
