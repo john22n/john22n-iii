@@ -17,7 +17,7 @@ function recommendation(team, options) {
 export function createSpectator(match, request = fetch, lineup = {}) {
   const { game } = match;
   const seats = new Map(COLONIES.map(c => [c.id, {
-    model: lineup[c.id] ?? 'Qwen', lastRequest: -1, retry: 0, moves: 0,
+    model: lineup[c.id] ?? 'Planner', lastRequest: -1, retry: 0, moves: 0,
   }]));
   const external = [];
   const agents = [];

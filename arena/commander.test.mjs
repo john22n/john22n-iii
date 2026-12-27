@@ -4,6 +4,15 @@ import { createMatch } from '../assets/game/engine.js';
 import { createCommander, executeTurn } from '../assets/game/commander.js';
 import { createSpectator } from '../assets/game/spectator.js';
 
+test('quick battles run three commanders without model requests', async () => {
+  const match = createMatch({ player: null, controller: 'spectator' });
+  const requests = [];
+  const spectator = createSpectator(match, url => requests.push(url));
+  await spectator.update();
+  assert.deepEqual(requests, []);
+  assert.deepEqual(match.matchState().colonies.map(c => c.queue), [['villager'], ['villager'], ['villager']]);
+});
+
 test('spectators start three agents with private scouting, skills and a shared model', async () => {
   const match = createMatch({ player: null, controller: 'spectator' });
   const orders = [];
@@ -14,11 +23,11 @@ test('spectators start three agents with private scouting, skills and a shared m
   } }, async (_, options) => {
     report = JSON.parse(options.body);
     return Response.json({ index: report.choices.indexOf('villager') });
-  });
+  }, { jpm: 'Remote', koxa: 'Remote', bbs: 'Remote' });
   await spectator.update();
   assert.equal(report.id, 'koxa');
   assert.ok(report.rivals.every(r => r.hp === null));
-  assert.deepEqual(orders, [['jpm', 'Estate growth'], ['koxa', 'Qwen'], ['bbs', 'Planner']]);
+  assert.deepEqual(orders, [['jpm', 'Estate growth'], ['koxa', 'Remote'], ['bbs', 'Planner']]);
 });
 
 test('only the selected model receives orders in a mixed lineup', async () => {
@@ -60,7 +69,7 @@ test('a slow inference cannot block other teams or apply an order from an expire
   } }, (_, options) => {
     started.resolve(JSON.parse(options.body));
     return reply.promise;
-  });
+  }, { koxa: 'Remote' });
   const first = spectator.update();
   const report = await started.promise;
   assert.equal(report.id, 'koxa');
@@ -95,7 +104,7 @@ test('a paused spectator ignores a late model reply', async () => {
   const spectator = createSpectator({ ...match, command: order => { orders.push(order.colony); } }, async () => {
     spectator.pause();
     return Response.json({ index: 0 });
-  });
+  }, { koxa: 'Remote' });
   await spectator.update();
   assert.deepEqual(orders, ['jpm']);
 });

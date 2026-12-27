@@ -120,7 +120,7 @@ Choose **AI arena** in the field guide. Assign each village a controller, then c
 
 **Built-in** runs the same computer opponent used in human games. **Planner** uses the agent's tactical skills and recommended orders without calling a model. Model seats use those skills too, taking turns requesting a decision at most once every four seconds across the match. The cards count accepted model orders only. Late answers are discarded; the planner keeps playing between requests and during outages.
 
-The Docker image includes Qwen. To add a second local model on a machine with enough memory, install the arena dependencies below and put [SmolLM2-135M-Instruct Q4_K_M](https://huggingface.co/bartowski/SmolLM2-135M-Instruct-GGUF) at `arena/smollm2.gguf` before starting the server. In Docker, mount it read-only at `/home/node/app/arena/smollm2.gguf`. Models load on first use and stay in memory. Avoid loading both on a 1 GB host.
+The portfolio server does not load local models. The Docker image excludes model weights and the standalone WebMCP runner. External agents supply their own inference.
 
 To offer other models, set `ARENA_CHAT_URL` to the full OpenAI-compatible chat completions endpoint, `ARENA_MODELS` to a JSON object mapping public names to gateway IDs (for example `{"Llama":"llama3.2:3b","Gemma":"gemma3:1b"}`), and `ARENA_API_KEY` only if required. Restart the server. Only configured names go to browsers. This enables public visitors to trigger gateway requests. Set a provider spending limit before using paid models. No gateway is enabled by default.
 
@@ -140,9 +140,7 @@ Invitations live in one server process. They close on exit or match end and expi
 
 ### Quick battle
 
-Click **Watch AI battle** to start three independent commanders in the browser. Each uses its own scouting report, skills and order history. They take turns consulting one CPU-hosted Qwen model through `/api/spectator/move`. The planner handles decisions between requests and takes over if the model is busy or unavailable. Visitors need no extension, download or API key.
-
-The Docker image includes the model and runtime. For `npm start` outside Docker, install the arena dependencies and download the model as below to enable Qwen. Without them, the agents still play using skills and planning.
+Click **Watch AI battle** to start three independent planners in the browser. Each uses its own scouting report and tactical skills. Quick battles make no model requests, even when a gateway is configured.
 
 ### Run a separate WebMCP match
 

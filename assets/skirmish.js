@@ -219,7 +219,7 @@ export const ready = (async () => {
       note.textContent = Object.values(lineup).includes("External agent")
         ? "After launch, copy each private invite to its agent. The clock waits for every agent’s first order."
         : models.length ? "Built-in runs the village AI. Planner uses tactical skills and steps in when a model is busy."
-          : "No models available. Planner uses tactical skills. Built-in runs the village AI.";
+          : "Planner and Built-in run in your browser. Choose External agent to invite your own commander.";
     }
     COLONIES.forEach((team, i) => {
       const seat = document.createElement("label");
